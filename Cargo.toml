@@ -4,6 +4,10 @@ version = "0.1.0"
 edition = "2024"
 rust-version = "1.92"
 description = "Like gitk --all, but it refreshes itself"
+license = "MIT"
+readme = "README.md"
+keywords = ["git", "gitk", "history", "gtk", "gui"]
+categories = ["development-tools"]
 
 [dependencies]
 anyhow = "1"

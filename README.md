@@ -5,6 +5,8 @@ stashes, fetches, pushes and edits to tracked files show up within about a
 second, without pressing Shift+F5. It only reads: no command in it changes your
 repository.
 
+![The gitkrab window](docs/screenshot.png)
+
 ## Install
 
 Needs git, Rust 1.92 or newer and the GTK 4 development files (Fedora:
@@ -69,3 +71,7 @@ the top left switches this off and on. The setting is remembered in
 
 [docs/rust-notes.md](docs/rust-notes.md) explains how the code works and which
 Rust concepts it uses.
+
+## License
+
+[MIT](LICENSE)

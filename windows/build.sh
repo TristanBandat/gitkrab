@@ -25,7 +25,7 @@ name=gitkrab-$version-windows-x64
 out=dist/$name
 rm -rf "$out" "$out.zip"
 mkdir -p "$out"
-cp "$CARGO_TARGET_DIR/$target/release/gitkrab.exe" README.md "$out/"
+cp "$CARGO_TARGET_DIR/$target/release/gitkrab.exe" README.md LICENSE "$out/"
 
 # Copy the DLLs that the program needs, then those that they need, and so on.
 # What is not in the sysroot is part of Windows.
