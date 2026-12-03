@@ -3,3 +3,6 @@
 
 pub mod git;
 pub mod graph;
+pub mod snapshot;
+pub mod watcher;
+pub mod worker;

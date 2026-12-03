@@ -2,7 +2,7 @@
 //!
 //! Nothing in here modifies a repository.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::ffi::OsStr;
 use std::io::Read;
 use std::path::{Path, PathBuf};
@@ -65,6 +65,12 @@ pub struct Refs {
 pub struct LocalChanges {
     pub unstaged: bool,
     pub staged: bool,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Tracked {
+    pub files: HashSet<PathBuf>,
+    pub dirs: HashSet<PathBuf>,
 }
 
 /// What the details pane should show.
@@ -178,24 +184,31 @@ impl Repo {
         Ok(parse_status(&out))
     }
 
-    /// The directories that contain tracked files, including the root.
-    pub fn tracked_dirs(&self) -> Result<Vec<PathBuf>> {
+    /// The tracked files, and all directories that contain one.
+    pub fn tracked(&self) -> Result<Tracked> {
+        let mut tracked = Tracked::default();
         if self.bare {
-            return Ok(Vec::new());
+            return Ok(tracked);
         }
         // Paths are raw bytes on Linux, so this must not go through `String`.
         let out = run_git_bytes(&self.root, &["ls-files", "-z"], usize::MAX)?;
-        let mut dirs = std::collections::BTreeSet::from([self.root.clone()]);
+        tracked.dirs.insert(self.root.clone());
         for file in out.split(|byte| *byte == 0).filter(|file| !file.is_empty()) {
             let file = self.root.join(bytes_to_path(file));
             // Add all parents up to the first one we already know.
             for dir in file.ancestors().skip(1) {
-                if !dirs.insert(dir.to_path_buf()) {
+                if !tracked.dirs.insert(dir.to_path_buf()) {
                     break;
                 }
             }
+            tracked.files.insert(file);
         }
-        Ok(dirs.into_iter().collect())
+        Ok(tracked)
+    }
+
+    /// Where a shallow clone's history ends; `None` for a normal clone.
+    pub fn shallow_boundary(&self) -> Option<Vec<u8>> {
+        std::fs::read(self.common_dir.join("shallow")).ok()
     }
 
     /// Header, message and patch, as text for the details pane.
