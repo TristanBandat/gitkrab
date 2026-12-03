@@ -79,7 +79,7 @@ pub fn show_repo(app: &gtk::Application, repo: Repo) {
 
     let window = gtk::ApplicationWindow::builder()
         .application(app)
-        .title(format!("{name} - gitk-live"))
+        .title(format!("{name} - gitkrab"))
         .default_width(1200)
         .default_height(850)
         .titlebar(&header)
@@ -196,7 +196,7 @@ pub fn show_error(app: &gtk::Application, message: &str) {
         .build();
     gtk::ApplicationWindow::builder()
         .application(app)
-        .title("gitk-live")
+        .title("gitkrab")
         .default_width(450)
         .child(&label)
         .build()

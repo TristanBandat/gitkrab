@@ -1,8 +1,8 @@
 [Desktop Entry]
 Type=Application
-Name=gitk-live
+Name=gitkrab
 Comment=Show the history of a git repository
-Exec=gitk-live %f
+Exec=gitkrab %f
 Icon=git-gui
 MimeType=inode/directory;
 Categories=Development;RevisionControl;

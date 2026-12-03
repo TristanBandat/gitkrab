@@ -1,4 +1,4 @@
-# gitk-live
+# gitkrab
 
 Like `gitk --all`, but it refreshes itself. Commits, branch switches, rebases,
 stashes, fetches, pushes and edits to tracked files show up within about a
@@ -12,11 +12,11 @@ Needs git, Rust 1.92 or newer and the GTK 4 development files (Fedora:
 
     cargo install --path .
 
-Then run `gitk-live` in a repository, or `gitk-live PATH`.
+Then run `gitkrab` in a repository, or `gitkrab PATH`.
 
 To open a folder from the file manager with "Open With":
 
-    cp gitk-live.desktop ~/.local/share/applications/
+    cp gitkrab.desktop ~/.local/share/applications/
 
 ## Keys
 

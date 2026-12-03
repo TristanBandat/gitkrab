@@ -1,15 +1,15 @@
 use std::io::IsTerminal;
 use std::path::PathBuf;
 
-use gitk_live::git::Repo;
-use gitk_live::ui;
+use gitkrab::git::Repo;
+use gitkrab::ui;
 use gtk::prelude::*;
 use gtk::{gio, glib};
 
 const HELP: &str = "\
 Shows the history of all branches and updates itself.
 
-Usage: gitk-live [PATH]
+Usage: gitkrab [PATH]
 
 PATH is any directory in a git repository; the default is the current one.";
 
@@ -25,12 +25,12 @@ fn main() -> glib::ExitCode {
     if let Err(error) = &repo
         && std::io::stderr().is_terminal()
     {
-        eprintln!("gitk-live: {error:#}");
+        eprintln!("gitkrab: {error:#}");
         return glib::ExitCode::FAILURE;
     }
 
     let app = gtk::Application::builder()
-        .application_id("io.github.gitk_live")
+        .application_id("io.github.gitkrab")
         // Every start opens its own window, for its own repository.
         .flags(gio::ApplicationFlags::NON_UNIQUE)
         .build();

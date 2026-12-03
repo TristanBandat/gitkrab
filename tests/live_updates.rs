@@ -7,9 +7,9 @@ use std::process::Command;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use gitk_live::git::{DiffTarget, Repo};
-use gitk_live::snapshot::{RowKind, Snapshot};
-use gitk_live::worker::{Update, Worker};
+use gitkrab::git::{DiffTarget, Repo};
+use gitkrab::snapshot::{RowKind, Snapshot};
+use gitkrab::worker::{Update, Worker};
 use tempfile::TempDir;
 
 fn git(dir: &Path, args: &[&str]) -> String {

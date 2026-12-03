@@ -35,7 +35,7 @@ mod imp {
 
     #[glib::object_subclass]
     impl ObjectSubclass for GraphCell {
-        const NAME: &'static str = "GitkLiveGraphCell";
+        const NAME: &'static str = "GitkrabGraphCell";
         type Type = super::GraphCell;
         type ParentType = gtk::Widget;
     }
