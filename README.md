@@ -22,12 +22,19 @@ To open a folder from the file manager with "Open With":
 
 | Key | Action |
 |---|---|
-| Up, Down, Page Up, Page Down, Home, End | Move through the commits |
+| Up, Down | Previous / next commit, wherever the focus is |
+| Page Up, Page Down, Home, End | Move through the commits while the list has the focus |
 | Ctrl+F | Search message, author, ref name or start of the commit ID |
 | Enter, F3 / Shift+F3 | Next / previous match |
 | Escape | From the search field back to the list |
 | F5 | Read everything again (should not be necessary) |
 | Ctrl+Q, Ctrl+W | Close |
+
+## Copying commit IDs
+
+The button at the top left switches on copying: every commit you select then
+puts its full ID (SHA) on the clipboard. The setting is remembered in
+`~/.config/gitkrab/settings.ini`.
 
 ## Good to know
 

@@ -15,6 +15,18 @@ use crate::ui::graph_cell::GraphCell;
 /// Rows that are visible without scrolling in a window of normal size.
 const NEAR_TOP: usize = 8;
 
+const AUTHOR_WIDTH: i32 = 180;
+const DATE_WIDTH: i32 = 170;
+const MIN_COMMIT_WIDTH: i32 = 150;
+
+/// Why a row was selected.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Cause {
+    User,
+    /// The program selects HEAD when it starts.
+    Startup,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Direction {
     Down,
@@ -30,11 +42,12 @@ pub struct CommitList {
     selected: RefCell<Option<DiffTarget>>,
     /// Set while we change the list ourselves, to ignore GTK's signals.
     updating: Cell<bool>,
+    cause: Cell<Cause>,
 }
 
 impl CommitList {
     /// `on_select` is called whenever another row is selected.
-    pub fn new(on_select: impl Fn(DiffTarget) + 'static) -> Rc<CommitList> {
+    pub fn new(on_select: impl Fn(DiffTarget, Cause) + 'static) -> Rc<CommitList> {
         let store = gio::ListStore::new::<BoxedAnyObject>();
         let selection = gtk::SingleSelection::builder()
             .model(&store)
@@ -46,20 +59,22 @@ impl CommitList {
             .css_classes(["commits"])
             .reorderable(false)
             .build();
-        view.append_column(&graph_column());
-        view.append_column(&text_column("Author", 180, |row| match &row.kind {
+        let commit_column = graph_column();
+        view.append_column(&commit_column);
+        view.append_column(&text_column("Author", AUTHOR_WIDTH, |row| match &row.kind {
             RowKind::Commit(commit) => commit.author.clone(),
             _ => String::new(),
         }));
-        view.append_column(&text_column("Date", 170, |row| match &row.kind {
+        let date_column = text_column("Date", DATE_WIDTH, |row| match &row.kind {
             RowKind::Commit(commit) => commit.date.clone(),
             _ => String::new(),
-        }));
-        let widget = gtk::ScrolledWindow::builder()
-            .child(&view)
-            .hscrollbar_policy(gtk::PolicyType::Never)
-            .vexpand(true)
-            .build();
+        });
+        // The last column fills what the others leave free. If the first one
+        // did, it would grow back at once when the user makes it smaller.
+        date_column.set_expand(true);
+        view.append_column(&date_column);
+        let widget = gtk::ScrolledWindow::builder().child(&view).vexpand(true).build();
+        resize_with_window(&commit_column, &widget.hadjustment());
 
         let list = Rc::new(CommitList {
             widget,
@@ -69,6 +84,7 @@ impl CommitList {
             snapshot: RefCell::default(),
             selected: RefCell::default(),
             updating: Cell::new(false),
+            cause: Cell::new(Cause::User),
         });
         // A weak reference: the list owns the selection, so if the selection's
         // closure owned the list, neither could ever be freed.
@@ -81,7 +97,7 @@ impl CommitList {
             let target = list.row(selection.selected()).map(|row| row.target());
             list.selected.replace(target.clone());
             if let Some(target) = target {
-                on_select(target);
+                on_select(target, list.cause.get());
             }
         });
         list
@@ -89,6 +105,28 @@ impl CommitList {
 
     pub fn grab_focus(&self) {
         self.view.grab_focus();
+    }
+
+    pub fn selected(&self) -> Option<DiffTarget> {
+        self.selected.borrow().clone()
+    }
+
+    /// Selects the row above or below, if there is one.
+    pub fn step(&self, direction: Direction) {
+        let snapshot = self.snapshot.borrow().clone();
+        let next = match (self.selection.selected(), direction) {
+            // The selected commit is gone, after a rebase for example. Go on
+            // with what is on the screen.
+            (gtk::INVALID_LIST_POSITION, _) => {
+                self.top_row(&snapshot).and_then(|(target, _)| self.position(&target)).unwrap_or(0)
+            }
+            (current, Direction::Down) => current + 1,
+            (current, Direction::Up) => current.saturating_sub(1),
+        };
+        if (next as usize) < snapshot.rows.len() {
+            let flags = gtk::ListScrollFlags::SELECT | gtk::ListScrollFlags::FOCUS;
+            self.view.scroll_to(next, None, flags, None);
+        }
     }
 
     pub fn contains(&self, target: &DiffTarget) -> bool {
@@ -124,7 +162,9 @@ impl CommitList {
         if old.rows.is_empty() {
             let head = new.rows.iter().position(|row| row.is_head).unwrap_or(0);
             let flags = gtk::ListScrollFlags::SELECT | gtk::ListScrollFlags::FOCUS;
+            self.cause.set(Cause::Startup);
             self.view.scroll_to(head as u32, None, flags, None);
+            self.cause.set(Cause::User);
             // GTK may put HEAD at the upper edge. If it is near the top anyway,
             // start at the very top: that also shows what is above HEAD, and
             // new commits only come into view there.
@@ -224,9 +264,27 @@ fn is_target(row: &Row, target: &DiffTarget) -> bool {
 fn graph_column() -> gtk::ColumnViewColumn {
     let factory = factory(GraphCell::default, |cell, row| cell.set_row(Some(row.clone())));
     let column = gtk::ColumnViewColumn::new(Some("Commit"), Some(factory));
-    column.set_expand(true);
     column.set_resizable(true);
     column
+}
+
+/// Makes the commit column take up all changes of the window's width.
+/// `visible` is the list's horizontal adjustment; its page is the visible part.
+fn resize_with_window(column: &gtk::ColumnViewColumn, visible: &gtk::Adjustment) {
+    let column = column.clone();
+    let old_width = Cell::new(0);
+    visible.connect_page_size_notify(move |visible| {
+        let width = visible.page_size() as i32;
+        let commit_width = match old_width.replace(width) {
+            0 => width - AUTHOR_WIDTH - DATE_WIDTH,
+            old => column.fixed_width() + width - old,
+        };
+        // GTK is in the middle of its layout here, so change it afterwards.
+        let column = column.clone();
+        glib::idle_add_local_once(move || {
+            column.set_fixed_width(commit_width.max(MIN_COMMIT_WIDTH));
+        });
+    });
 }
 
 fn text_column(

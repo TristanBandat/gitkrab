@@ -7,8 +7,9 @@ use gtk::prelude::*;
 use gtk::{gdk, glib};
 
 use crate::git::{DiffTarget, Repo};
+use crate::settings;
 use crate::snapshot::{Row, RowKind, Snapshot};
-use crate::ui::commit_list::{CommitList, Direction};
+use crate::ui::commit_list::{Cause, CommitList, Direction};
 use crate::ui::details::Details;
 use crate::worker::{Update, Worker};
 
@@ -43,7 +44,30 @@ pub fn show_repo(app: &gtk::Application, repo: Repo) {
 
     let details = Details::new(repo);
     let for_list = details.clone();
-    let list = CommitList::new(move |target| for_list.show(target));
+    let copy_id = gtk::ToggleButton::builder()
+        .icon_name("edit-copy-symbolic")
+        .tooltip_text("Copy the commit ID (SHA) when selecting a commit")
+        .active(settings::load_copy_id())
+        .build();
+    let for_copying = copy_id.clone();
+    let list = CommitList::new(move |target, cause| {
+        // Merely opening the program must not replace the clipboard.
+        if for_copying.is_active() && cause == Cause::User {
+            copy_commit_id(&for_copying, &target);
+        }
+        for_list.show(target);
+    });
+    let weak = Rc::downgrade(&list);
+    copy_id.connect_toggled(move |button| {
+        if button.is_active()
+            && let Some(target) = weak.upgrade().and_then(|list| list.selected())
+        {
+            copy_commit_id(button, &target);
+        }
+        if let Err(error) = settings::save_copy_id(button.is_active()) {
+            eprintln!("gitkrab: cannot save the settings: {error:#}");
+        }
+    });
 
     let search = gtk::SearchEntry::builder()
         .placeholder_text("Search message, author, ref or ID")
@@ -54,6 +78,7 @@ pub fn show_repo(app: &gtk::Application, repo: Repo) {
     let next = gtk::Button::from_icon_name("go-down-symbolic");
     next.set_tooltip_text(Some("Next match (F3)"));
     let header = gtk::HeaderBar::new();
+    header.pack_start(&copy_id);
     header.pack_end(&next);
     header.pack_end(&previous);
     header.pack_end(&search);
@@ -152,7 +177,15 @@ impl Window {
         keys.connect_key_pressed(move |_, key, _, modifiers| {
             let control = modifiers.contains(gdk::ModifierType::CONTROL_MASK);
             let shift = modifiers.contains(gdk::ModifierType::SHIFT_MASK);
+            let modified = modifiers.intersects(
+                gdk::ModifierType::CONTROL_MASK
+                    | gdk::ModifierType::SHIFT_MASK
+                    | gdk::ModifierType::ALT_MASK,
+            );
             match key {
+                // As in gitk, these work wherever the focus is.
+                gdk::Key::Up | gdk::Key::KP_Up if !modified => this.list.step(Direction::Up),
+                gdk::Key::Down | gdk::Key::KP_Down if !modified => this.list.step(Direction::Down),
                 gdk::Key::F5 => this.worker.reload(),
                 gdk::Key::F3 if shift => this.find(Direction::Up, false),
                 gdk::Key::F3 => this.find(Direction::Down, false),
@@ -165,6 +198,12 @@ impl Window {
             glib::Propagation::Stop
         });
         self.window.add_controller(keys);
+    }
+}
+
+fn copy_commit_id(widget: &impl IsA<gtk::Widget>, target: &DiffTarget) {
+    if let DiffTarget::Commit(id) = target {
+        widget.clipboard().set_text(id);
     }
 }
 
