@@ -2,3 +2,5 @@
 /dist
 /windows/chocolatey/app
 *.nupkg
+/site
+/.cache

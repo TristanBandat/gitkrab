@@ -1,0 +1,47 @@
+# Usage
+
+Run `gitkrab` anywhere in a repository, or `gitkrab PATH`. Each start opens its
+own window.
+
+## Keys
+
+| Key | Action |
+|---|---|
+| Up, Down | Previous / next commit, wherever the focus is |
+| Page Up, Page Down, Home, End | Move through the commits while the list has the focus |
+| Ctrl+F | Search message, author, ref name or start of the commit ID |
+| Enter, F3 / Shift+F3 | Next / previous match |
+| Escape | From the search field back to the list |
+| F5 | Read everything again (should not be necessary) |
+| Ctrl+Q, Ctrl+W | Close |
+
+## Uncommitted changes
+
+Two rows appear directly above the checked-out commit when there is something to
+show, as in gitk:
+
+- **Red:** changes to tracked files that are not staged
+- **Green:** staged changes that are not committed
+
+Select one to see its diff, which also updates while you edit. Untracked files
+are not shown until you `git add` them.
+
+## Copying commit IDs
+
+Every commit you select puts its full ID (SHA) on the clipboard. The button at
+the top left switches this off and on. The setting is remembered in
+`~/.config/gitkrab/settings.ini`, or `%LOCALAPPDATA%\gitkrab` on Windows.
+
+## Good to know
+
+- When new commits arrive, the list scrolls to the top. The selected commit
+  stays selected. Other changes, such as a checkout, don't scroll the list.
+- It never contacts a remote. `origin/...` moves when something else runs
+  `git fetch`, `pull` or `push`.
+- If the system runs out of file watches, a red bar says so and the program
+  checks every 2 seconds instead.
+- A detached HEAD moving in *another* linked worktree is only noticed with the
+  next change or F5. Branches in other worktrees update normally.
+- Diffs over 2 MB and lines over 2000 characters are cut off, with a note.
+- Not included, unlike gitk: searching by path or changed text, the context
+  menu, and gitk's settings.
