@@ -61,5 +61,12 @@ for package in $packages mingw64-adwaita-icon-theme; do
     done
 done
 
+python3 windows/licenses.py $target "$out/licenses/rust-libraries"
+# Rust's standard library is part of the program as well.
+mkdir "$out/licenses/rust-standard-library"
+cp /usr/share/licenses/rust/{COPYRIGHT,LICENSE-APACHE,LICENSE-MIT} \
+    /usr/share/licenses/rust-std-static-x86_64-pc-windows-gnu/cargo-vendor.txt \
+    "$out/licenses/rust-standard-library/"
+
 (cd dist && zip -qr "$name.zip" "$name")
 du -sh "$out" "$out.zip"
