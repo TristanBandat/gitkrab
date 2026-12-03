@@ -1,5 +1,6 @@
 //! The finished list of rows, ready to be shown.
 
+use std::collections::HashSet;
 use std::sync::Arc;
 
 use crate::git::{Commit, DiffTarget, Head, LocalChanges, Ref, Refs};
@@ -143,9 +144,51 @@ pub fn difference<T: PartialEq>(old: &[T], new: &[T]) -> Option<Change> {
     (change.removed > 0 || change.added > 0).then_some(change)
 }
 
+/// Whether a change brings in commits that were not in the list before, as
+/// opposed to moved labels, removed commits or uncommitted changes.
+pub fn adds_commits(old: &[Arc<Row>], new: &[Arc<Row>], change: Change) -> bool {
+    fn ids(rows: &[Arc<Row>]) -> impl Iterator<Item = &str> {
+        rows.iter().filter_map(|row| match &row.kind {
+            RowKind::Commit(commit) => Some(commit.id.as_str()),
+            _ => None,
+        })
+    }
+    let before: HashSet<&str> = ids(&old[change.start..change.start + change.removed]).collect();
+    ids(&new[change.start..change.start + change.added]).any(|id| !before.contains(id))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn commit(id: &str, parent: &str) -> Arc<Commit> {
+        Arc::new(Commit {
+            id: id.into(),
+            parents: vec![parent.into()],
+            author: String::new(),
+            email: String::new(),
+            date: String::new(),
+            subject: String::new(),
+        })
+    }
+
+    #[test]
+    fn only_new_commits_count_as_added() {
+        let snapshot = |commits: &[Arc<Commit>], head: &str, unstaged| {
+            let head = Head { commit: Some(head.into()), branch: None };
+            let refs = Refs { head, ..Refs::default() };
+            Snapshot::build(commits, &refs, LocalChanges { unstaged, staged: false }).rows
+        };
+        let (a, b, c) = (commit("a", ""), commit("b", "a"), commit("c", "b"));
+        let old = snapshot(&[b.clone(), a.clone()], "b", false);
+        let adds = |new: Vec<Arc<Row>>| {
+            adds_commits(&old, &new, difference(&old, &new).expect("something changed"))
+        };
+        assert!(adds(snapshot(&[c, b.clone(), a.clone()], "c", false)));
+        assert!(!adds(snapshot(&[b.clone(), a.clone()], "b", true)), "uncommitted change");
+        assert!(!adds(snapshot(&[b, a.clone()], "a", false)), "checkout");
+        assert!(!adds(snapshot(&[a], "a", false)), "removed commit");
+    }
 
     #[test]
     fn difference_finds_the_changed_middle() {
@@ -160,16 +203,6 @@ mod tests {
 
     #[test]
     fn local_changes_are_placed_above_head() {
-        let commit = |id: &str, parent: &str| {
-            Arc::new(Commit {
-                id: id.into(),
-                parents: vec![parent.into()],
-                author: String::new(),
-                email: String::new(),
-                date: String::new(),
-                subject: String::new(),
-            })
-        };
         let commits = [commit("newer", "head"), commit("head", "root")];
         let head = Head { commit: Some("head".into()), branch: None };
         let refs = Refs { head, ..Refs::default() };

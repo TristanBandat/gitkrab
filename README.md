@@ -50,6 +50,8 @@ the top left switches this off and on. The setting is remembered in
 
 ## Good to know
 
+- When new commits arrive, the list scrolls to the top. The selected commit
+  stays selected. Other changes, such as a checkout, don't scroll the list.
 - It never contacts a remote. `origin/...` moves when something else runs
   `git fetch`, `pull` or `push`.
 - If the system runs out of file watches, a red bar says so and the program

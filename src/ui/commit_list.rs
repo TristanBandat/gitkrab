@@ -9,7 +9,7 @@ use gtk::prelude::*;
 use gtk::{gio, glib, pango};
 
 use crate::git::DiffTarget;
-use crate::snapshot::{Row, RowKind, Snapshot, difference};
+use crate::snapshot::{Row, RowKind, Snapshot, adds_commits, difference};
 use crate::ui::graph_cell::GraphCell;
 
 /// Rows that are visible without scrolling in a window of normal size.
@@ -133,7 +133,8 @@ impl CommitList {
         self.position(target).is_some()
     }
 
-    /// Shows a new snapshot while keeping the selection and the visible rows.
+    /// Shows a new snapshot and keeps the selection. New commits scroll the list
+    /// to the top; after any other change, the same rows stay visible.
     pub fn update(&self, new: Arc<Snapshot>) {
         let old = self.snapshot.borrow().clone();
         // In most cases only the top of the list has changed. Replacing just
@@ -142,7 +143,8 @@ impl CommitList {
             self.snapshot.replace(new);
             return;
         };
-        let anchor = self.top_row(&old);
+        let anchor =
+            if adds_commits(&old.rows, &new.rows, change) { None } else { self.top_row(&old) };
         let added: Vec<BoxedAnyObject> = new.rows[change.start..change.start + change.added]
             .iter()
             .map(|row| BoxedAnyObject::new(row.clone()))
@@ -231,7 +233,7 @@ impl CommitList {
 
     fn restore_scrolling(&self, anchor: Option<(DiffTarget, f64)>) {
         let position = match &anchor {
-            // At the top, new commits should come into view.
+            // The very top.
             None => Some(0),
             // If that row is gone, GTK's own choice is as good as any.
             Some((target, _)) => self.position(target),
