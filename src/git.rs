@@ -213,8 +213,17 @@ impl Repo {
 
     /// Header, message and patch, as text for the details pane.
     pub fn diff(&self, target: &DiffTarget) -> Result<String> {
-        const COMMON: [&str; 5] =
-            ["--no-color", "--no-ext-diff", "--patch", "--stat", "--find-renames"];
+        // The prefixes are fixed because the user's configuration may change
+        // them, and `patch.rs` relies on them.
+        const COMMON: [&str; 7] = [
+            "--no-color",
+            "--no-ext-diff",
+            "--patch",
+            "--stat",
+            "--find-renames",
+            "--src-prefix=a/",
+            "--dst-prefix=b/",
+        ];
         let mut args: Vec<&str> = Vec::new();
         match target {
             DiffTarget::Commit(id) => {
@@ -317,6 +326,8 @@ fn command<S: AsRef<OsStr>>(dir: &Path, args: &[S]) -> Command {
     command
         .arg("-C")
         .arg(dir)
+        // Show non-ASCII file names as they are instead of as escape codes.
+        .args(["-c", "core.quotePath=false"])
         .args(args)
         // Without this, `git status` may rewrite the index. The watcher would
         // see that and refresh again, forever.

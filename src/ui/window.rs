@@ -1,0 +1,206 @@
+//! Puts the window together and connects it to the worker thread.
+
+use std::rc::Rc;
+use std::sync::Arc;
+
+use gtk::prelude::*;
+use gtk::{gdk, glib};
+
+use crate::git::{DiffTarget, Repo};
+use crate::snapshot::{Row, RowKind, Snapshot};
+use crate::ui::commit_list::{CommitList, Direction};
+use crate::ui::details::Details;
+use crate::worker::{Update, Worker};
+
+const CSS: &str = "
+    .commits > listview > row > cell { padding: 0 6px; }
+    .commits > listview > row > cell:first-child { padding: 0; }
+    .status { padding: 3px 8px; }
+    .status.problem { background: #c30000; color: white; }
+    .not-found { color: #e03030; }
+";
+
+struct Window {
+    window: gtk::ApplicationWindow,
+    list: Rc<CommitList>,
+    details: Rc<Details>,
+    search: gtk::SearchEntry,
+    status: gtk::Label,
+    worker: Worker,
+}
+
+pub fn show_repo(app: &gtk::Application, repo: Repo) {
+    load_css();
+    let name = repo.name();
+    let (worker, updates) = Worker::start(repo.clone());
+
+    let details = Details::new(repo);
+    let for_list = details.clone();
+    let list = CommitList::new(move |target| for_list.show(target));
+
+    let search = gtk::SearchEntry::builder()
+        .placeholder_text("Search message, author, ref or ID")
+        .width_chars(32)
+        .build();
+    let previous = gtk::Button::from_icon_name("go-up-symbolic");
+    previous.set_tooltip_text(Some("Previous match (Shift+F3)"));
+    let next = gtk::Button::from_icon_name("go-down-symbolic");
+    next.set_tooltip_text(Some("Next match (F3)"));
+    let header = gtk::HeaderBar::new();
+    header.pack_end(&next);
+    header.pack_end(&previous);
+    header.pack_end(&search);
+
+    let panes = gtk::Paned::builder()
+        .orientation(gtk::Orientation::Vertical)
+        .start_child(&list.widget)
+        .end_child(&details.widget)
+        .shrink_start_child(false)
+        .shrink_end_child(false)
+        .position(380)
+        .vexpand(true)
+        .build();
+    let status = gtk::Label::builder()
+        .label("Reading commits…")
+        .xalign(0.0)
+        .wrap(true)
+        .css_classes(["status"])
+        .build();
+    let content = gtk::Box::new(gtk::Orientation::Vertical, 0);
+    content.append(&panes);
+    content.append(&status);
+
+    let window = gtk::ApplicationWindow::builder()
+        .application(app)
+        .title(format!("{name} - gitk-live"))
+        .default_width(1200)
+        .default_height(850)
+        .titlebar(&header)
+        .child(&content)
+        .build();
+
+    let this = Rc::new(Window { window, list, details, search, status, worker });
+    this.connect_search(&previous, &next);
+    this.connect_keys();
+
+    // Runs on the main thread, but only while there is an update to handle;
+    // at every `await` GTK can go on with its own work.
+    let for_updates = this.clone();
+    glib::spawn_future_local(async move {
+        while let Ok(update) = updates.recv().await {
+            for_updates.apply(update);
+        }
+    });
+    this.list.grab_focus();
+    this.window.present();
+}
+
+impl Window {
+    fn apply(&self, update: Update) {
+        self.status.set_text(update.warning.as_deref().unwrap_or(&describe(&update.snapshot)));
+        if update.warning.is_some() {
+            self.status.add_css_class("problem");
+        } else {
+            self.status.remove_css_class("problem");
+        }
+        self.list.update(update.snapshot);
+
+        // A commit never changes, but uncommitted changes do. If they were
+        // just committed, keep showing them until something else is selected.
+        if let Some(target @ (DiffTarget::Unstaged | DiffTarget::Staged)) = self.details.target()
+            && self.list.contains(&target)
+        {
+            self.details.show(target);
+        }
+    }
+
+    fn find(&self, direction: Direction, include_current: bool) {
+        let query = self.search.text();
+        let found = query.is_empty() || self.list.find(&query, direction, include_current);
+        if found {
+            self.search.remove_css_class("not-found");
+        } else {
+            self.search.add_css_class("not-found");
+        }
+    }
+
+    fn connect_search(self: &Rc<Self>, previous: &gtk::Button, next: &gtk::Button) {
+        let this = self.clone();
+        next.connect_clicked(move |_| this.find(Direction::Down, false));
+        let this = self.clone();
+        previous.connect_clicked(move |_| this.find(Direction::Up, false));
+        let this = self.clone();
+        self.search.connect_activate(move |_| this.find(Direction::Down, false));
+        let this = self.clone();
+        self.search.connect_search_changed(move |_| this.find(Direction::Down, true));
+        let this = self.clone();
+        self.search.connect_stop_search(move |_| this.list.grab_focus());
+    }
+
+    fn connect_keys(self: &Rc<Self>) {
+        let keys = gtk::EventControllerKey::new();
+        // Before the focused widget gets the key.
+        keys.set_propagation_phase(gtk::PropagationPhase::Capture);
+        let this = self.clone();
+        keys.connect_key_pressed(move |_, key, _, modifiers| {
+            let control = modifiers.contains(gdk::ModifierType::CONTROL_MASK);
+            let shift = modifiers.contains(gdk::ModifierType::SHIFT_MASK);
+            match key {
+                gdk::Key::F5 => this.worker.reload(),
+                gdk::Key::F3 if shift => this.find(Direction::Up, false),
+                gdk::Key::F3 => this.find(Direction::Down, false),
+                gdk::Key::f if control => {
+                    this.search.grab_focus();
+                }
+                gdk::Key::q | gdk::Key::w if control => this.window.close(),
+                _ => return glib::Propagation::Proceed,
+            }
+            glib::Propagation::Stop
+        });
+        self.window.add_controller(keys);
+    }
+}
+
+fn describe(snapshot: &Snapshot) -> String {
+    let is_commit = |row: &&Arc<Row>| matches!(row.kind, RowKind::Commit(_));
+    let commits = snapshot.rows.iter().filter(is_commit).count();
+    let place = match (&snapshot.head.branch, &snapshot.head.commit) {
+        (Some(branch), _) => format!("On branch {branch}"),
+        (None, Some(commit)) => format!("HEAD detached at {}", &commit[..commit.len().min(10)]),
+        (None, None) => "No branch".to_string(),
+    };
+    match commits {
+        0 => format!("{place}, no commits yet"),
+        1 => format!("{place}, 1 commit"),
+        _ => format!("{place}, {commits} commits"),
+    }
+}
+
+/// For when there is no terminal that could show the error.
+pub fn show_error(app: &gtk::Application, message: &str) {
+    let label = gtk::Label::builder()
+        .label(message)
+        .wrap(true)
+        .selectable(true)
+        .margin_top(24)
+        .margin_bottom(24)
+        .margin_start(24)
+        .margin_end(24)
+        .build();
+    gtk::ApplicationWindow::builder()
+        .application(app)
+        .title("gitk-live")
+        .default_width(450)
+        .child(&label)
+        .build()
+        .present();
+}
+
+fn load_css() {
+    let provider = gtk::CssProvider::new();
+    provider.load_from_string(CSS);
+    if let Some(display) = gdk::Display::default() {
+        let priority = gtk::STYLE_PROVIDER_PRIORITY_APPLICATION;
+        gtk::style_context_add_provider_for_display(&display, &provider, priority);
+    }
+}
