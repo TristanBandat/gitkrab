@@ -47,5 +47,19 @@ cp "$sysroot"/share/glib-2.0/schemas/org.gtk.gtk4.*.xml "$out/share/glib-2.0/sch
 glib-compile-schemas "$out/share/glib-2.0/schemas"
 cp -r "$sysroot/share/icons/Adwaita" "$out/share/icons/"
 
+# The licenses of everything copied above.
+packages=$(for dll in "$out"/*.dll; do
+    rpm -qf --qf '%{NAME}\n' "$sysroot/bin/$(basename "$dll")"
+done | sort -u)
+mkdir "$out/licenses"
+for package in $packages mingw64-adwaita-icon-theme; do
+    mkdir "$out/licenses/$package"
+    rpm -q --qf 'Version: %{VERSION}-%{RELEASE}\nLicense: %{LICENSE}\nSource: %{SOURCERPM} (Fedora), %{URL}\n' \
+        "$package" > "$out/licenses/$package/INFO.txt"
+    rpm -q --licensefiles "$package" | while read -r file; do
+        if [ -f "$file" ]; then cp "$file" "$out/licenses/$package/"; fi
+    done
+done
+
 (cd dist && zip -qr "$name.zip" "$name")
 du -sh "$out" "$out.zip"

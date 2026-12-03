@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- $version$ and $url$ are filled in by "choco pack"; see ci.yml. -->
+<package xmlns="http://schemas.microsoft.com/packaging/2015/06/nuspec.xsd">
+  <metadata>
+    <id>gitkrab</id>
+    <version>$version$</version>
+    <title>gitkrab</title>
+    <authors>Tristan Bandat</authors>
+    <projectUrl>$url$</projectUrl>
+    <projectSourceUrl>$url$</projectSourceUrl>
+    <packageSourceUrl>$url$/tree/main/windows/chocolatey</packageSourceUrl>
+    <bugTrackerUrl>$url$/issues</bugTrackerUrl>
+    <licenseUrl>$url$/blob/main/LICENSE</licenseUrl>
+    <requireLicenseAcceptance>false</requireLicenseAcceptance>
+    <tags>gitkrab git gitk history gui foss</tags>
+    <summary>Like gitk --all, but it refreshes itself</summary>
+    <description>Shows the history of all branches of a git repository, like `gitk --all`.
+Commits, branch switches, rebases, fetches and edits to tracked files show up by themselves.
+It only reads and never changes your repository.
+
+Run `gitkrab` in a repository, or `gitkrab PATH`.</description>
+    <dependencies>
+      <dependency id="git" />
+    </dependencies>
+  </metadata>
+  <files>
+    <!-- Chocolatey puts every program in "tools" on the PATH. -->
+    <file src="app\**" target="tools" />
+    <file src="gitkrab.exe.gui" target="tools" />
+    <file src="VERIFICATION.txt" target="tools" />
+    <file src="..\..\LICENSE" target="tools\LICENSE.txt" />
+  </files>
+</package>

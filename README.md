@@ -22,15 +22,22 @@ To open a folder from the file manager with "Open With":
 
 ## Windows
 
-`windows/build.sh` builds `dist/gitkrab-VERSION-windows-x64.zip` on Linux. It
-needs only podman. The Windows version has been compiled, but not yet tested.
+There is a [Chocolatey](https://chocolatey.org) package, which also installs git
+if necessary. It is not in Chocolatey's public repository yet. Until then,
+download `gitkrab-chocolatey` from the latest successful run on the Actions page
+(this needs a GitHub account), unpack it, and run this in that folder as
+administrator:
 
-On Windows, install [Git for Windows](https://git-scm.com/download/win), unpack
-the zip and keep all its files together. Then do one of these:
+    choco install gitkrab --source ".;https://community.chocolatey.org/api/v2/"
 
-- Double-click `gitkrab.exe` and choose a repository.
-- Drag a repository's folder onto `gitkrab.exe`.
-- Add the folder to `PATH` and run `gitkrab` in a repository.
+Then run `gitkrab` in a repository, or `gitkrab PATH`.
+
+Without Chocolatey, install [Git for Windows](https://git-scm.com/download/win),
+download `gitkrab-windows-x64` instead, and keep all its files together.
+Double-click `gitkrab.exe`, or drag a repository's folder onto it.
+
+To build the program for Windows on Linux, run `windows/build.sh`. It needs only
+podman, and writes a zip file to `dist`.
 
 ## Keys
 

@@ -1,0 +1,1 @@
+This file tells Chocolatey that gitkrab.exe has a window, so that the terminal doesn't wait for it.

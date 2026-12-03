@@ -49,21 +49,48 @@ jobs:
     needs: windows-build
     runs-on: windows-latest
     steps:
-      # Into the same folder, because the tests need the DLLs.
+      - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
         with:
           name: gitkrab-windows-x64
-          path: app
+          path: windows/chocolatey/app
       - uses: actions/download-artifact@v8
         with:
           name: tests-windows
-          path: app
+          path: tests-windows
       - name: Run the tests
         shell: bash
         run: |
-          cd app
+          # In the same folder as the DLLs, which the tests need too.
+          cp windows/chocolatey/app/*.dll tests-windows/
+          cd tests-windows
           ls live_updates-*.exe
           for test in gitkrab-*.exe live_updates-*.exe; do
             echo "== $test"
             "./$test"
           done
+      - name: Build the Chocolatey package
+        shell: bash
+        run: |
+          version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
+          cd windows/chocolatey
+          choco pack gitkrab.nuspec "version=$version" "url=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: gitkrab-chocolatey
+          path: windows/chocolatey/*.nupkg
+          if-no-files-found: error
+      - name: Install the package and start the program
+        shell: pwsh
+        run: |
+          # The runner already has git.
+          choco install gitkrab --source "$PWD\windows\chocolatey" --ignore-dependencies -y
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          if (-not (Get-Command gitkrab -ErrorAction SilentlyContinue)) { throw "gitkrab is not on the PATH" }
+          $exe = "$env:ChocolateyInstall\lib\gitkrab\tools\gitkrab.exe"
+          $process = Start-Process $exe -ArgumentList "`"$PWD`"" -PassThru
+          Start-Sleep 10
+          $process.Refresh()
+          if ($process.HasExited) { throw "gitkrab ended with code $($process.ExitCode)" }
+          "Running, window title: $($process.MainWindowTitle)"
+          $process.Kill()

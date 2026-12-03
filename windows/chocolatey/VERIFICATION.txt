@@ -1,0 +1,12 @@
+VERIFICATION
+
+This package is published by the author of gitkrab.
+
+gitkrab.exe is built from the source code by the project's public GitHub
+workflow (.github/workflows/ci.yml), which runs windows/build.sh. The DLLs and
+the files in "share" are unmodified parts of Fedora's mingw64 packages, except
+that debugging symbols are removed from the DLLs. Their licenses are in the
+"licenses" folder.
+
+To verify, compare the files with those in the "gitkrab-windows-x64" artifact of
+the workflow run for this version, or build them yourself with windows/build.sh.
