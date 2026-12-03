@@ -44,8 +44,8 @@ the zip and keep all its files together. Then do one of these:
 
 ## Copying commit IDs
 
-The button at the top left switches on copying: every commit you select then
-puts its full ID (SHA) on the clipboard. The setting is remembered in
+Every commit you select puts its full ID (SHA) on the clipboard. The button at
+the top left switches this off and on. The setting is remembered in
 `~/.config/gitkrab/settings.ini`, or `%LOCALAPPDATA%\gitkrab` on Windows.
 
 ## Good to know

@@ -8,6 +8,7 @@ use gtk::glib::{self, KeyFile, KeyFileFlags};
 
 const GROUP: &str = "gitkrab";
 const COPY_ID: &str = "copy-commit-id";
+const COPY_ID_DEFAULT: bool = true;
 
 pub fn load_copy_id() -> bool {
     read(&path())
@@ -23,9 +24,9 @@ fn path() -> PathBuf {
 
 fn read(path: &Path) -> bool {
     let file = KeyFile::new();
-    // No file yet, or an unreadable one: use the default.
-    file.load_from_file(path, KeyFileFlags::NONE).is_ok()
-        && file.boolean(GROUP, COPY_ID).unwrap_or(false)
+    // Without a (readable) file, the value is missing too.
+    let _ = file.load_from_file(path, KeyFileFlags::NONE);
+    file.boolean(GROUP, COPY_ID).unwrap_or(COPY_ID_DEFAULT)
 }
 
 fn write(path: &Path, value: bool) -> Result<()> {
@@ -46,10 +47,10 @@ mod tests {
     fn remembers_the_value() {
         let dir = tempfile::TempDir::new().unwrap();
         let path = dir.path().join("new/settings.ini");
+        assert!(read(&path), "on by default");
+        write(&path, false).unwrap();
         assert!(!read(&path));
         write(&path, true).unwrap();
         assert!(read(&path));
-        write(&path, false).unwrap();
-        assert!(!read(&path));
     }
 }
