@@ -268,4 +268,29 @@ mod tests {
         // Only the old top row changes: a line now enters it from above.
         assert_eq!(check(&new)[2..], check(&old)[1..]);
     }
+
+    #[test]
+    fn random_histories() {
+        // A simple random number generator, so that failures are repeatable.
+        let mut state: u32 = 1;
+        let mut random = |limit: usize| {
+            state = state.wrapping_mul(1_103_515_245).wrapping_add(12_345);
+            (state >> 16) as usize % limit
+        };
+        for _ in 0..200 {
+            let history: Vec<(String, String)> = (0..40)
+                .map(|row| {
+                    let mut parents: Vec<usize> =
+                        (0..random(4)).map(|_| row + 1 + random(8)).collect();
+                    parents.sort();
+                    parents.dedup();
+                    let parents: Vec<String> = parents.iter().map(usize::to_string).collect();
+                    (row.to_string(), parents.join(" "))
+                })
+                .collect();
+            let history: Vec<(&str, &str)> =
+                history.iter().map(|(id, parents)| (id.as_str(), parents.as_str())).collect();
+            check(&history);
+        }
+    }
 }

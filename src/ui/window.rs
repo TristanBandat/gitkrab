@@ -15,6 +15,13 @@ use crate::worker::{Update, Worker};
 const CSS: &str = "
     .commits > listview > row > cell { padding: 0 6px; }
     .commits > listview > row > cell:first-child { padding: 0; }
+    .commits > listview > row:selected,
+    .commits > listview > row:selected > cell {
+        color: @theme_text_color;
+    }
+    .commits > listview > row:selected {
+        background-color: alpha(@theme_selected_bg_color, 0.35);
+    }
     .status { padding: 3px 8px; }
     .status.problem { background: #c30000; color: white; }
     .not-found { color: #e03030; }
