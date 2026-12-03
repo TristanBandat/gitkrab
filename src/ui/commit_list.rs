@@ -12,6 +12,9 @@ use crate::git::DiffTarget;
 use crate::snapshot::{Row, RowKind, Snapshot, difference};
 use crate::ui::graph_cell::GraphCell;
 
+/// Rows that are visible without scrolling in a window of normal size.
+const NEAR_TOP: usize = 8;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Direction {
     Down,
@@ -122,6 +125,12 @@ impl CommitList {
             let head = new.rows.iter().position(|row| row.is_head).unwrap_or(0);
             let flags = gtk::ListScrollFlags::SELECT | gtk::ListScrollFlags::FOCUS;
             self.view.scroll_to(head as u32, None, flags, None);
+            // GTK may put HEAD at the upper edge. If it is near the top anyway,
+            // start at the very top: that also shows what is above HEAD, and
+            // new commits only come into view there.
+            if head < NEAR_TOP {
+                self.restore_scrolling(None);
+            }
         } else {
             self.restore_scrolling(anchor);
         }

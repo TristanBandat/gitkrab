@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=gitk-live
+Comment=Show the history of a git repository
+Exec=gitk-live %f
+Icon=git-gui
+MimeType=inode/directory;
+Categories=Development;RevisionControl;
+NoDisplay=true
