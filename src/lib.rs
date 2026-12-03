@@ -2,3 +2,4 @@
 //! integration tests in `tests/` can use it too.
 
 pub mod git;
+pub mod graph;
