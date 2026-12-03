@@ -1,4 +1,5 @@
-//! What the program remembers between starts, in `~/.config/gitkrab`.
+//! What the program remembers between starts, in `~/.config/gitkrab`
+//! (`%LOCALAPPDATA%\gitkrab` on Windows).
 
 use std::path::{Path, PathBuf};
 

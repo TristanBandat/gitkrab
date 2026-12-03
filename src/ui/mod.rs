@@ -5,4 +5,4 @@ mod details;
 mod graph_cell;
 mod window;
 
-pub use window::{show_error, show_repo};
+pub use window::{show_chooser, show_repo};

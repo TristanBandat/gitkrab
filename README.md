@@ -18,6 +18,18 @@ To open a folder from the file manager with "Open With":
 
     cp gitkrab.desktop ~/.local/share/applications/
 
+## Windows
+
+`windows/build.sh` builds `dist/gitkrab-VERSION-windows-x64.zip` on Linux. It
+needs only podman. The Windows version has been compiled, but not yet tested.
+
+On Windows, install [Git for Windows](https://git-scm.com/download/win), unpack
+the zip and keep all its files together. Then do one of these:
+
+- Double-click `gitkrab.exe` and choose a repository.
+- Drag a repository's folder onto `gitkrab.exe`.
+- Add the folder to `PATH` and run `gitkrab` in a repository.
+
 ## Keys
 
 | Key | Action |
@@ -34,7 +46,7 @@ To open a folder from the file manager with "Open With":
 
 The button at the top left switches on copying: every commit you select then
 puts its full ID (SHA) on the clipboard. The setting is remembered in
-`~/.config/gitkrab/settings.ini`.
+`~/.config/gitkrab/settings.ini`, or `%LOCALAPPDATA%\gitkrab` on Windows.
 
 ## Good to know
 

@@ -23,6 +23,13 @@ const CSS: &str = "
     .commits > listview > row:selected {
         background-color: alpha(@theme_selected_bg_color, 0.35);
     }
+    .halves > separator {
+        min-height: 7px;
+        background-color: mix(@theme_bg_color, @theme_fg_color, 0.5);
+    }
+    .halves > separator:hover {
+        background-color: @theme_selected_bg_color;
+    }
     .status { padding: 3px 8px; }
     .status.problem { background: #c30000; color: white; }
     .not-found { color: #e03030; }
@@ -85,6 +92,8 @@ pub fn show_repo(app: &gtk::Application, repo: Repo) {
 
     let panes = gtk::Paned::builder()
         .orientation(gtk::Orientation::Vertical)
+        .wide_handle(true)
+        .css_classes(["halves"])
         .start_child(&list.widget)
         .end_child(&details.widget)
         .shrink_start_child(false)
@@ -222,24 +231,51 @@ fn describe(snapshot: &Snapshot) -> String {
     }
 }
 
-/// For when there is no terminal that could show the error.
-pub fn show_error(app: &gtk::Application, message: &str) {
-    let label = gtk::Label::builder()
-        .label(message)
-        .wrap(true)
-        .selectable(true)
+/// For a start without a terminal, such as a double click, outside of any
+/// repository: shows the problem and lets the user choose a folder.
+pub fn show_chooser(app: &gtk::Application, problem: &str) {
+    let label = gtk::Label::builder().label(problem).wrap(true).selectable(true).build();
+    let button = gtk::Button::builder()
+        .label("Open Repository…")
+        .halign(gtk::Align::Center)
+        .css_classes(["suggested-action"])
+        .build();
+    let content = gtk::Box::builder()
+        .orientation(gtk::Orientation::Vertical)
+        .spacing(18)
         .margin_top(24)
         .margin_bottom(24)
         .margin_start(24)
         .margin_end(24)
         .build();
-    gtk::ApplicationWindow::builder()
+    content.append(&label);
+    content.append(&button);
+    let window = gtk::ApplicationWindow::builder()
         .application(app)
         .title("gitkrab")
         .default_width(450)
-        .child(&label)
-        .build()
-        .present();
+        .child(&content)
+        .build();
+
+    let (app, parent) = (app.clone(), window.clone());
+    button.connect_clicked(move |_| {
+        let (app, parent, label) = (app.clone(), parent.clone(), label.clone());
+        glib::spawn_future_local(async move {
+            let dialog = gtk::FileDialog::builder().title("Open Repository").build();
+            // An error here only means that the dialog was cancelled.
+            let Ok(folder) = dialog.select_folder_future(Some(&parent)).await else { return };
+            let Some(path) = folder.path() else { return };
+            match Repo::discover(&path) {
+                Ok(repo) => {
+                    show_repo(&app, repo);
+                    parent.close();
+                }
+                Err(error) => label.set_text(&format!("{error:#}")),
+            }
+        });
+    });
+    button.grab_focus();
+    window.present();
 }
 
 fn load_css() {

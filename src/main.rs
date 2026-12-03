@@ -1,3 +1,6 @@
+// On Windows, don't open a console next to the window.
+#![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
+
 use std::io::IsTerminal;
 use std::path::PathBuf;
 
@@ -36,7 +39,7 @@ fn main() -> glib::ExitCode {
         .build();
     app.connect_activate(move |app| match &repo {
         Ok(repo) => ui::show_repo(app, repo.clone()),
-        Err(error) => ui::show_error(app, &format!("{error:#}")),
+        Err(error) => ui::show_chooser(app, &format!("{error:#}")),
     });
     // GTK doesn't need to see the arguments; they are handled above.
     app.run_with_args::<&str>(&[])

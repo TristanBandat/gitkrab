@@ -4,6 +4,10 @@
 //! the right thing to watch because git never overwrites a file like `HEAD`.
 //! It writes `HEAD.lock` and renames it, and a watch on the old file would go
 //! silent after the first change.
+//!
+//! On Windows, watching a directory keeps it open, and then git may be unable
+//! to delete it when switching branches. But Windows can watch a whole tree at
+//! once, so there we do that and ignore the events that don't matter.
 
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
@@ -14,6 +18,8 @@ use notify::{Config, ErrorKind, Event, RecommendedWatcher, RecursiveMode, Watche
 
 use crate::git::{Repo, Tracked};
 use crate::worker::Message;
+
+const WATCH_TREES: bool = cfg!(windows);
 
 /// What an event means for the worker.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -43,6 +49,13 @@ impl RepoWatcher {
         };
         let mut watcher = RecommendedWatcher::new(handler, config)?;
 
+        if WATCH_TREES {
+            for dir in outermost(&[&repo.root, &repo.git_dir, &repo.common_dir]) {
+                watcher.watch(dir, RecursiveMode::Recursive)?;
+            }
+            return Ok(RepoWatcher::with(watcher, repo));
+        }
+
         // `objects` is left out on purpose: new objects are only visible once
         // a ref points at them.
         for dir in HashSet::from([&repo.git_dir, &repo.common_dir]) {
@@ -54,19 +67,26 @@ impl RepoWatcher {
                 }
             }
         }
-        Ok(RepoWatcher {
+        Ok(RepoWatcher::with(watcher, repo))
+    }
+
+    fn with(watcher: RecommendedWatcher, repo: &Repo) -> RepoWatcher {
+        RepoWatcher {
             watcher,
             git_dir: repo.git_dir.clone(),
             common_dir: repo.common_dir.clone(),
             tracked: Tracked::default(),
             watched: HashSet::new(),
-        })
+        }
     }
 
     /// Watches exactly the directories that contain tracked files. That skips
     /// ignored ones such as `target` and `node_modules`.
     pub fn set_tracked(&mut self, tracked: Tracked) -> notify::Result<()> {
         self.tracked = tracked;
+        if WATCH_TREES {
+            return Ok(());
+        }
         let outdated: Vec<PathBuf> = self.watched.difference(&self.tracked.dirs).cloned().collect();
         for dir in outdated {
             // This fails if the directory was deleted, which is fine.
@@ -120,6 +140,12 @@ impl RepoWatcher {
     }
 }
 
+/// Leaves out directories that are inside another one of the list.
+fn outermost<'a>(dirs: &[&'a Path]) -> HashSet<&'a Path> {
+    let inside_another = |dir: &Path| dirs.iter().any(|d| *d != dir && dir.starts_with(d));
+    dirs.iter().copied().filter(|dir| !inside_another(dir)).collect()
+}
+
 /// `path` is relative to the git directory.
 fn git_dir_relevance(path: &Path) -> Relevance {
     if path.extension().is_some_and(|extension| extension == "lock") {
@@ -148,6 +174,14 @@ fn is_missing(error: &notify::Error) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn nested_directories_are_watched_once() {
+        let [root, git_dir, other] = ["/a", "/a/.git", "/ab"].map(Path::new);
+        assert_eq!(outermost(&[root, git_dir, git_dir]), HashSet::from([root]));
+        assert_eq!(outermost(&[root, other, other]), HashSet::from([root, other]));
+        assert_eq!(outermost(&[root, root]), HashSet::from([root]));
+    }
 
     #[test]
     fn only_some_files_in_the_git_dir_matter() {
