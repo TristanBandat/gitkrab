@@ -245,6 +245,26 @@ fn reftable_repository() {
 }
 
 #[test]
+fn sha256_repository() {
+    let init = ["init", "--object-format=sha256", "-b", "main", "repo"];
+    let f = Fixture::with_setup(&init, |_| {});
+    commit(&f.dir, "c.txt", "three");
+    commit(&f.dir, "d.txt", "four");
+    let snapshot = f.expect("commits", |s| ref_subject(s, "main") == Some("four"));
+    assert_eq!(subjects(&snapshot)[..2], ["four", "three"]);
+    // The commit IDs are 64 characters long instead of 40.
+    let head = f.git(&["rev-parse", "HEAD"]);
+    assert_eq!(head.len(), 64);
+    assert!(
+        snapshot.rows.iter().any(|row| matches!(&row.kind, RowKind::Commit(c) if c.id == head))
+    );
+
+    let repo = Repo::discover(&f.dir).unwrap();
+    let text = repo.diff(&DiffTarget::Commit(head)).unwrap();
+    assert!(text.contains("+four"), "{text}");
+}
+
+#[test]
 fn linked_worktree() {
     let main = Fixture::new();
     main.git(&["worktree", "add", "-b", "side", "../linked"]);
