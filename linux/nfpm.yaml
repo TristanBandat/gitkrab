@@ -48,7 +48,7 @@ contents:
     dst: /usr/share/licenses/gitkrab/LICENSE
     packager: rpm
     type: license
+  # Only single files can be marked as licenses, not a whole folder.
   - src: ${PACKAGE}/licenses
     dst: /usr/share/licenses/gitkrab/licenses
     packager: rpm
-    type: license
