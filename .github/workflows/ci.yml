@@ -29,13 +29,42 @@ jobs:
     steps:
       - run: sudo apt-get update && sudo apt-get install -y libgtk-4-dev
       - run: rustup toolchain install stable --profile minimal && rustup default stable
+      - name: Install nFPM, for the .deb and .rpm packages
+        run: |
+          version=2.49.0
+          file=nfpm_${version}_Linux_x86_64.tar.gz
+          curl -fsSLO "https://github.com/goreleaser/nfpm/releases/download/v$version/$file"
+          echo "2afaa5ffb5e3493402e31e7c67a5a1fb42133e3f66fc315ca0051934125561c7  $file" | sha256sum -c
+          tar -xzf "$file" nfpm
+          sudo mv nfpm /usr/local/bin/
       - uses: actions/checkout@v7
       - run: linux/package.sh
+      - name: Install the .deb package and start the program
+        run: |
+          sudo apt-get install -y ./dist/gitkrab_*_amd64.deb
+          gitkrab --help
       - uses: actions/upload-artifact@v7
         with:
           name: gitkrab-linux-x64
-          path: dist/gitkrab-*-linux-x64.tar.gz
+          path: |
+            dist/gitkrab-*-linux-x64.tar.gz
+            dist/*.deb
+            dist/*.rpm
           if-no-files-found: error
+
+  rpm-test:
+    needs: linux-package
+    runs-on: ubuntu-latest
+    container: registry.fedoraproject.org/fedora:latest
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: gitkrab-linux-x64
+      - name: Install the .rpm package and start the program
+        run: |
+          dnf -y install ./gitkrab-*.x86_64.rpm
+          gitkrab --help
+          rpm -qi gitkrab
 
   windows-build:
     runs-on: ubuntu-latest
@@ -114,7 +143,7 @@ jobs:
 
   release:
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: [linux, linux-package, windows-test]
+    needs: [linux, linux-package, rpm-test, windows-test]
     runs-on: ubuntu-latest
     permissions:
       contents: write
