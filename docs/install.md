@@ -20,7 +20,7 @@ sudo apt install libgtk-4-dev build-essential
 Then:
 
 ```sh
-git clone https://github.com/YOUR_USERNAME/gitkrab.git
+git clone https://github.com/TristanBandat/gitkrab.git
 cd gitkrab
 cargo install --path .
 ```
@@ -37,7 +37,7 @@ There is a [Chocolatey](https://chocolatey.org) package, which also installs git
 if necessary. It is not in Chocolatey's public repository yet. Until then:
 
 1. Open the latest successful run on the
-   [Actions page](https://github.com/YOUR_USERNAME/gitkrab/actions/workflows/ci.yml).
+   [Actions page](https://github.com/TristanBandat/gitkrab/actions/workflows/ci.yml).
    Downloading from there needs a GitHub account.
 2. Download `gitkrab-chocolatey` and unpack it.
 3. Run this in that folder, as administrator:

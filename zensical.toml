@@ -4,8 +4,8 @@
 site_name = "gitkrab"
 site_description = "Like gitk --all, but it refreshes itself"
 site_author = "Tristan Bandat"
-site_url = "https://YOUR_USERNAME.github.io/gitkrab/"
-repo_url = "https://github.com/YOUR_USERNAME/gitkrab"
+site_url = "https://TristanBandat.github.io/gitkrab/"
+repo_url = "https://github.com/TristanBandat/gitkrab"
 repo_name = "gitkrab"
 copyright = "Copyright &copy; 2026 Tristan Bandat, MIT License"
 nav = [
