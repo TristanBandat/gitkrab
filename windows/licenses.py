@@ -1,4 +1,4 @@
-"""Collects the license texts of all Rust libraries in the Windows program.
+"""Collects the license texts of all Rust libraries in the program.
 
 Usage: licenses.py TARGET OUTPUT_DIR
 

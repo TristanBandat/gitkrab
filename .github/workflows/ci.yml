@@ -3,6 +3,8 @@ name: CI
 on:
   push:
     branches: [main, dev]
+    # Pushing a tag like v1.2.3 publishes a release; see the release job.
+    tags: ['v*']
   pull_request:
   workflow_dispatch:
 
@@ -21,6 +23,20 @@ jobs:
       - run: cargo clippy --locked --all-targets -- -D warnings
       - run: cargo test --locked
 
+  linux-package:
+    # The oldest supported Ubuntu, so that the program runs on newer systems.
+    runs-on: ubuntu-24.04
+    steps:
+      - run: sudo apt-get update && sudo apt-get install -y libgtk-4-dev
+      - run: rustup toolchain install stable --profile minimal && rustup default stable
+      - uses: actions/checkout@v7
+      - run: linux/package.sh
+      - uses: actions/upload-artifact@v7
+        with:
+          name: gitkrab-linux-x64
+          path: dist/gitkrab-*-linux-x64.tar.gz
+          if-no-files-found: error
+
   windows-build:
     runs-on: ubuntu-latest
     steps:
@@ -33,6 +49,11 @@ jobs:
         with:
           name: gitkrab-windows-x64
           path: ${{ env.PACKAGE }}
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v7
+        with:
+          name: gitkrab-windows-x64-zip
+          path: dist/gitkrab-*-windows-x64.zip
           if-no-files-found: error
       - uses: actions/upload-artifact@v7
         with:
@@ -90,3 +111,38 @@ jobs:
           if ($process.HasExited) { throw "gitkrab ended with code $($process.ExitCode)" }
           "Running, window title: $($process.MainWindowTitle)"
           $process.Kill()
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [linux, linux-package, windows-test]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - name: Check that the tag matches the version in Cargo.toml
+        run: |
+          version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
+          if [ "$GITHUB_REF_NAME" != "v$version" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME, but Cargo.toml says $version"
+            exit 1
+          fi
+      - uses: actions/download-artifact@v8
+        with:
+          name: gitkrab-linux-x64
+          path: release
+      - uses: actions/download-artifact@v8
+        with:
+          name: gitkrab-windows-x64-zip
+          path: release
+      - uses: actions/download-artifact@v8
+        with:
+          name: gitkrab-chocolatey
+          path: release
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ls -l release
+          gh release create "$GITHUB_REF_NAME" release/* \
+            --title "gitkrab ${GITHUB_REF_NAME#v}" --generate-notes --verify-tag
