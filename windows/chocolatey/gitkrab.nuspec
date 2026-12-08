@@ -1,16 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- $version$ and $url$ are filled in by "choco pack"; see ci.yml. -->
+<!-- "choco pack --version" sets the version from Cargo.toml; see ci.yml. -->
 <package xmlns="http://schemas.microsoft.com/packaging/2015/06/nuspec.xsd">
   <metadata>
     <id>gitkrab</id>
-    <version>$version$</version>
+    <version>0.0.0</version>
     <title>gitkrab</title>
     <authors>Tristan Bandat</authors>
-    <projectUrl>$url$</projectUrl>
-    <projectSourceUrl>$url$</projectSourceUrl>
-    <packageSourceUrl>$url$/tree/main/windows/chocolatey</packageSourceUrl>
-    <bugTrackerUrl>$url$/issues</bugTrackerUrl>
-    <licenseUrl>$url$/blob/main/LICENSE</licenseUrl>
+    <projectUrl>https://github.com/TristanBandat/gitkrab</projectUrl>
+    <projectSourceUrl>https://github.com/TristanBandat/gitkrab</projectSourceUrl>
+    <packageSourceUrl>https://github.com/TristanBandat/gitkrab/tree/main/windows/chocolatey</packageSourceUrl>
+    <bugTrackerUrl>https://github.com/TristanBandat/gitkrab/issues</bugTrackerUrl>
+    <licenseUrl>https://github.com/TristanBandat/gitkrab/blob/main/LICENSE</licenseUrl>
     <requireLicenseAcceptance>false</requireLicenseAcceptance>
     <tags>gitkrab git gitk history gui foss</tags>
     <summary>Like gitk --all, but it refreshes itself</summary>

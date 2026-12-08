@@ -70,7 +70,7 @@ jobs:
         run: |
           version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
           cd windows/chocolatey
-          choco pack gitkrab.nuspec "version=$version" "url=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
+          choco pack gitkrab.nuspec --version "$version"
       - uses: actions/upload-artifact@v7
         with:
           name: gitkrab-chocolatey
