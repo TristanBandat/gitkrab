@@ -9,6 +9,8 @@ repository.
 
 ## Documentation
 
+**Website: https://tristanbandat.github.io/gitkrab/**
+
 - [Installation](docs/install.md) on Linux and Windows
 - [Usage](docs/usage.md): keys, copying commit IDs, limits
 - [How it works](docs/how-it-works.md), and the Rust in it
@@ -19,8 +21,9 @@ repository.
     cargo test
     cargo clippy --all-targets -- -D warnings
 
-The documentation is also a website, made with [Zensical](https://zensical.org).
-To preview it:
+The [website](https://tristanbandat.github.io/gitkrab/) is made from `docs/`
+with [Zensical](https://zensical.org) and updates itself on every push. To
+preview it:
 
     uvx zensical serve
 
