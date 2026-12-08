@@ -1,6 +1,38 @@
 # Installation
 
+All downloads are on the [releases page](https://github.com/TristanBandat/gitkrab/releases/latest).
+
 ## Linux
+
+### Packages
+
+The packages work on Linux distributions from about 2024 on (glibc 2.39 and
+GTK 4.12 or newer). They also install git and GTK if necessary.
+
+On Debian 13, Ubuntu 24.04 and newer, with `gitkrab_VERSION_amd64.deb`:
+
+```sh
+sudo apt install ./gitkrab_*_amd64.deb
+```
+
+On Fedora 40 and newer, with `gitkrab-VERSION.x86_64.rpm`:
+
+```sh
+sudo dnf install ./gitkrab-*.x86_64.rpm
+```
+
+### Without a package
+
+`gitkrab-VERSION-linux-x64.tar.gz` contains the program alone. It needs git and
+GTK 4.12 or newer, which most desktops already have.
+
+```sh
+tar xzf gitkrab-*-linux-x64.tar.gz
+mkdir -p ~/.local/bin
+cp gitkrab-*-linux-x64/gitkrab ~/.local/bin/
+```
+
+### Building it yourself
 
 You need git, [Rust](https://rustup.rs) 1.92 or newer, and the development files
 of GTK 4.12 or newer.
@@ -25,7 +57,10 @@ cd gitkrab
 cargo install --path .
 ```
 
-To open folders from the file manager with "Open With":
+### "Open With" in the file manager
+
+The packages set this up. Otherwise, copy `gitkrab.desktop` from the download or
+the repository:
 
 ```sh
 cp gitkrab.desktop ~/.local/share/applications/
@@ -36,11 +71,9 @@ cp gitkrab.desktop ~/.local/share/applications/
 There is a [Chocolatey](https://chocolatey.org) package, which also installs git
 if necessary. It is not in Chocolatey's public repository yet. Until then:
 
-1. Open the latest successful run on the
-   [Actions page](https://github.com/TristanBandat/gitkrab/actions/workflows/ci.yml).
-   Downloading from there needs a GitHub account.
-2. Download `gitkrab-chocolatey` and unpack it.
-3. Run this in that folder, as administrator:
+1. Download `gitkrab.VERSION.nupkg` from the [releases page](https://github.com/TristanBandat/gitkrab/releases/latest) into an
+   empty folder.
+2. Run this in that folder, as administrator:
 
 ```powershell
 choco install gitkrab --source ".;https://community.chocolatey.org/api/v2/"
@@ -49,10 +82,27 @@ choco install gitkrab --source ".;https://community.chocolatey.org/api/v2/"
 ### Without Chocolatey
 
 Install [Git for Windows](https://git-scm.com/download/win), download
-`gitkrab-windows-x64` from the same page, and keep all its files together.
+`gitkrab-VERSION-windows-x64.zip` and unpack it, keeping all its files together.
 Double-click `gitkrab.exe`, or drag a repository's folder onto it.
 
 ### Building it yourself
 
 `windows/build.sh` builds the Windows program on Linux. It needs only podman, and
 writes a zip file to `dist`.
+
+## Making a release
+
+1. Set the new version in `Cargo.toml` and bring it into `main`, through `dev`
+   as usual.
+2. Tag the merge commit on `main` and push the tag:
+
+```sh
+git switch main && git pull
+git tag v0.1.0
+git push origin v0.1.0
+```
+
+CI then builds and tests everything and publishes the release with all
+packages. The .deb and .rpm packages are made with
+[nFPM](https://nfpm.goreleaser.com); `linux/package.sh` makes them too if nFPM is
+installed.

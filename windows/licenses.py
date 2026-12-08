@@ -1,9 +1,10 @@
-"""Collects the license texts of all Rust libraries in the Windows program.
+"""Collects the license texts of all Rust libraries in the program.
 
 Usage: licenses.py TARGET OUTPUT_DIR
 
 Fails if a library comes without one, so that none is forgotten when the
-dependencies change.
+dependencies change. Prints all their licenses as one SPDX expression, for
+the .deb and .rpm packages.
 """
 
 import json
@@ -31,15 +32,18 @@ def main():
     used = {tuple(line.split()[:2]) for line in tree.splitlines() if line.strip()}
 
     missing = []
+    expressions = set()
     for name, version in sorted(used):
         package = packages[name, version.removeprefix("v")]
         if package["source"] is None:
-            continue  # gitkrab itself
+            expressions.add(spdx(package["license"]))
+            continue  # gitkrab itself, whose LICENSE is copied separately
         folder = pathlib.Path(package["manifest_path"]).parent
         texts = [path for path in folder.iterdir() if NAMES.match(path.name)]
         if not texts:
             missing.append(f"{name} {version} ({package['license']})")
             continue
+        expressions.add(spdx(package["license"]))
         destination = out / f"{name}-{package['version']}"
         destination.mkdir(parents=True)
         (destination / "INFO.txt").write_text(
@@ -52,6 +56,13 @@ def main():
                 shutil.copy(path, destination)
     if missing:
         sys.exit("No license text found for:\n" + "\n".join(missing))
+    print(" AND ".join(sorted(expressions)))
+
+
+def spdx(license):
+    """Turns e.g. "MIT/Apache-2.0" into "(Apache-2.0 OR MIT)"."""
+    choices = sorted(set(re.split(r"\s*/\s*|\s+OR\s+", license.strip())))
+    return choices[0] if len(choices) == 1 else "(" + " OR ".join(choices) + ")"
 
 
 main()

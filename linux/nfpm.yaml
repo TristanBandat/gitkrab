@@ -1,0 +1,54 @@
+# Describes the .deb and .rpm packages for nFPM (https://nfpm.goreleaser.com).
+# linux/package.sh fills in the ${...} values, then runs nFPM with it.
+name: gitkrab
+arch: amd64
+platform: linux
+version: ${VERSION}
+release: 1
+section: vcs
+priority: optional
+maintainer: Tristan Bandat <tristan.bandat@gmail.com>
+homepage: https://tristanbandat.github.io/gitkrab/
+license: ${LICENSE}
+description: |-
+  Like gitk --all, but it refreshes itself.
+  Shows the history of all branches of a git repository. Commits, branch
+  switches, rebases, stashes, fetches, pushes and edits to tracked files
+  show up within about a second, without pressing Shift+F5.
+
+# The program is built on Ubuntu 24.04, so it needs glibc 2.39 or newer.
+overrides:
+  deb:
+    depends:
+      - git
+      - libgtk-4-1 (>= 4.12)
+      - libc6 (>= 2.39)
+      - libgcc-s1
+  rpm:
+    depends:
+      - git-core
+      - gtk4 >= 4.12
+      - glibc >= 2.39
+
+contents:
+  - src: ${PACKAGE}/gitkrab
+    dst: /usr/bin/gitkrab
+  - src: gitkrab.desktop
+    dst: /usr/share/applications/gitkrab.desktop
+
+  # Debian keeps license texts with the documentation.
+  - src: LICENSE
+    dst: /usr/share/doc/gitkrab/copyright
+    packager: deb
+  - src: ${PACKAGE}/licenses
+    dst: /usr/share/doc/gitkrab/licenses
+    packager: deb
+
+  - src: LICENSE
+    dst: /usr/share/licenses/gitkrab/LICENSE
+    packager: rpm
+    type: license
+  # Only single files can be marked as licenses, not a whole folder.
+  - src: ${PACKAGE}/licenses
+    dst: /usr/share/licenses/gitkrab/licenses
+    packager: rpm
