@@ -17,8 +17,18 @@ export CARGO_TARGET_X86_64_PC_WINDOWS_GNU_LINKER=x86_64-w64-mingw32-gcc
 export PKG_CONFIG_ALLOW_CROSS=1
 export PKG_CONFIG_x86_64_pc_windows_gnu=x86_64-w64-mingw32-pkg-config
 cargo build --release --locked --target $target
-# The tests too, to run them on Windows or in Wine.
-cargo test --no-run --locked --target $target
+# The test programs too, to run them on Windows or in Wine. Cargo names
+# them, but not the app it builds alongside, as test executables.
+rm -rf dist/windows-tests
+mkdir -p dist/windows-tests
+cargo test --no-run --locked --target $target --message-format=json |
+    python3 -c '
+import json, sys
+for line in sys.stdin:
+    message = json.loads(line)
+    if message.get("reason") == "compiler-artifact" and message["profile"]["test"]:
+        print(message["executable"])' |
+    xargs -I{} cp {} dist/windows-tests/
 
 version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
 name=gitkrab-$version-windows-x64

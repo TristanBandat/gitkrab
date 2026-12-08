@@ -26,22 +26,18 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - run: windows/build.sh
-      - name: Collect the test programs
-        run: |
-          mkdir tests-windows
-          find target/windows/x86_64-pc-windows-gnu/debug -type f \
-            \( -name 'gitkrab-*.exe' -o -name 'live_updates-*.exe' \) \
-            -exec cp {} tests-windows/ \;
-          ls tests-windows
+      # Without a * in the path, the files are at the top of the artifact.
+      - name: Find the package
+        run: echo "PACKAGE=$(echo dist/gitkrab-*-windows-x64)" >> "$GITHUB_ENV"
       - uses: actions/upload-artifact@v7
         with:
           name: gitkrab-windows-x64
-          path: dist/gitkrab-*-windows-x64/
+          path: ${{ env.PACKAGE }}
           if-no-files-found: error
       - uses: actions/upload-artifact@v7
         with:
           name: tests-windows
-          path: tests-windows/
+          path: dist/windows-tests
           if-no-files-found: error
           retention-days: 1
 
@@ -64,8 +60,8 @@ jobs:
           # In the same folder as the DLLs, which the tests need too.
           cp windows/chocolatey/app/*.dll tests-windows/
           cd tests-windows
-          ls live_updates-*.exe
-          for test in gitkrab-*.exe live_updates-*.exe; do
+          ls gitkrab-*.exe live_updates-*.exe
+          for test in *.exe; do
             echo "== $test"
             "./$test"
           done
