@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- "choco pack --version" sets the version from Cargo.toml; see ci.yml. -->
+<!-- In ci.yml, "choco pack" sets the version from Cargo.toml. -->
 <package xmlns="http://schemas.microsoft.com/packaging/2015/06/nuspec.xsd">
   <metadata>
     <id>gitkrab</id>
