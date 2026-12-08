@@ -1,5 +1,5 @@
 # Describes the .deb and .rpm packages for nFPM (https://nfpm.goreleaser.com).
-# linux/package.sh fills in the ${...} values and runs it.
+# linux/package.sh fills in the ${...} values, then runs nFPM with it.
 name: gitkrab
 arch: amd64
 platform: linux

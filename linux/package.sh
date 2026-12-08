@@ -26,9 +26,12 @@ tar -C dist -czf "$out.tar.gz" "$name"
 
 if command -v nfpm >/dev/null; then
     rm -f dist/*.deb dist/*.rpm
+    # nFPM fills in ${...} only in some places, so do it here for all.
+    VERSION=$version PACKAGE=$out LICENSE=$licenses python3 -c '
+import os, sys
+sys.stdout.write(os.path.expandvars(sys.stdin.read()))' <linux/nfpm.yaml >dist/nfpm.yaml
     for packager in deb rpm; do
-        VERSION=$version PACKAGE=$out LICENSE=$licenses \
-            nfpm package --config linux/nfpm.yaml --packager $packager --target dist/
+        nfpm package --config dist/nfpm.yaml --packager $packager --target dist/
     done
 else
     echo "nFPM is not installed, so there are no .deb and .rpm packages."
