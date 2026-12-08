@@ -4,11 +4,27 @@ All downloads are on the [releases page](https://github.com/TristanBandat/gitkra
 
 ## Linux
 
-### Download
+### Packages
 
-`gitkrab-VERSION-linux-x64.tar.gz` runs on Linux distributions from about 2024
-on (glibc 2.39 and GTK 4.12 or newer), such as Ubuntu 24.04, Debian 13 and
-Fedora 40. It needs git and GTK 4, which most desktops already have.
+The packages work on Linux distributions from about 2024 on (glibc 2.39 and
+GTK 4.12 or newer). They also install git and GTK if necessary.
+
+On Debian 13, Ubuntu 24.04 and newer, with `gitkrab_VERSION_amd64.deb`:
+
+```sh
+sudo apt install ./gitkrab_*_amd64.deb
+```
+
+On Fedora 40 and newer, with `gitkrab-VERSION.x86_64.rpm`:
+
+```sh
+sudo dnf install ./gitkrab-*.x86_64.rpm
+```
+
+### Without a package
+
+`gitkrab-VERSION-linux-x64.tar.gz` contains the program alone. It needs git and
+GTK 4.12 or newer, which most desktops already have.
 
 ```sh
 tar xzf gitkrab-*-linux-x64.tar.gz
@@ -43,7 +59,8 @@ cargo install --path .
 
 ### "Open With" in the file manager
 
-`gitkrab.desktop` is in the download and in the repository:
+The packages set this up. Otherwise, copy `gitkrab.desktop` from the download or
+the repository:
 
 ```sh
 cp gitkrab.desktop ~/.local/share/applications/
@@ -85,5 +102,7 @@ git tag v0.1.0
 git push origin v0.1.0
 ```
 
-CI then builds and tests everything and publishes the release with all three
-packages.
+CI then builds and tests everything and publishes the release with all
+packages. The .deb and .rpm packages are made with
+[nFPM](https://nfpm.goreleaser.com); `linux/package.sh` makes them too if nFPM is
+installed.
