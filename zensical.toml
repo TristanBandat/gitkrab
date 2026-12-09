@@ -24,7 +24,9 @@ features = [
   "navigation.top",
   "search.highlight",
 ]
-icon.logo = "lucide/git-branch"
+# A copy of data/icons/io.github.gitkrab.svg.
+logo = "assets/logo.svg"
+favicon = "assets/logo.svg"
 
 [[project.theme.palette]]
 media = "(prefers-color-scheme)"

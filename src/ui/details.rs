@@ -145,7 +145,9 @@ impl Details {
 
         let buffer = self.text.buffer();
         buffer.set_text(&patch.text);
-        self.set_tag_colors(&buffer);
+        // Light text means that the theme is dark.
+        let text = self.text.color();
+        set_tag_colors(&buffer, text.red() + text.green() + text.blue() > 1.5);
         for section in &patch.sections {
             if let Some(tag) = tag_name(section.style) {
                 let start = buffer.iter_at_offset(section.start as i32);
@@ -182,21 +184,23 @@ impl Details {
         self.text.scroll_to_mark(&mark, 0.0, true, 0.0, 0.0);
     }
 
-    fn set_tag_colors(&self, buffer: &gtk::TextBuffer) {
-        // Light text means that the theme is dark.
-        let text = self.text.color();
-        let dark = text.red() + text.green() + text.blue() > 1.5;
-        for (name, light_theme, dark_theme) in [
-            ("added", "#008000", "#70d070"),
-            ("removed", "#c30000", "#ff8080"),
-            ("hunk", "#0000ff", "#80a8ff"),
-            ("file", "#000000", "#ffffff"),
-        ] {
-            if let Some(tag) = buffer.tag_table().lookup(name) {
-                tag.set_foreground(Some(if dark { dark_theme } else { light_theme }));
-                if name == "file" {
-                    tag.set_paragraph_background(Some(if dark { "#505050" } else { "#d0d0d0" }));
-                }
+    /// After a switch between light and dark.
+    pub fn set_dark(&self, dark: bool) {
+        set_tag_colors(&self.text.buffer(), dark);
+    }
+}
+
+fn set_tag_colors(buffer: &gtk::TextBuffer, dark: bool) {
+    for (name, light_theme, dark_theme) in [
+        ("added", "#008000", "#70d070"),
+        ("removed", "#c30000", "#ff8080"),
+        ("hunk", "#0000ff", "#80a8ff"),
+        ("file", "#000000", "#ffffff"),
+    ] {
+        if let Some(tag) = buffer.tag_table().lookup(name) {
+            tag.set_foreground(Some(if dark { dark_theme } else { light_theme }));
+            if name == "file" {
+                tag.set_paragraph_background(Some(if dark { "#505050" } else { "#d0d0d0" }));
             }
         }
     }

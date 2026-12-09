@@ -59,11 +59,13 @@ cargo install --path .
 
 ### "Open With" in the file manager
 
-The packages set this up. Otherwise, copy `gitkrab.desktop` from the download or
-the repository:
+The packages set this up. Otherwise, copy `io.github.gitkrab.desktop` and the
+icon from the download or the repository (the icon is in `data/icons` there):
 
 ```sh
-cp gitkrab.desktop ~/.local/share/applications/
+cp io.github.gitkrab.desktop ~/.local/share/applications/
+mkdir -p ~/.local/share/icons/hicolor/scalable/apps
+cp io.github.gitkrab.svg ~/.local/share/icons/hicolor/scalable/apps/
 ```
 
 ## Windows
@@ -93,16 +95,19 @@ writes a zip file to `dist`.
 ## Making a release
 
 1. Set the new version in `Cargo.toml` and bring it into `main`, through `dev`
-   as usual.
+   as usual. Label the pull request from `dev` to `main` with `Release`, so that
+   it does not appear in the release notes.
 2. Tag the merge commit on `main` and push the tag:
 
 ```sh
 git switch main && git pull
-git tag v0.1.0
-git push origin v0.1.0
+git tag v0.2.0
+git push origin v0.2.0
 ```
 
 CI then builds and tests everything and publishes the release with all
-packages. The .deb and .rpm packages are made with
+packages. GitHub writes the release notes from the titles of the pull requests,
+sorted by their labels (`enhancement`, `bug`, `documentation`); see
+`.github/release.yml`. The .deb and .rpm packages are made with
 [nFPM](https://nfpm.goreleaser.com); `linux/package.sh` makes them too if nFPM is
 installed.

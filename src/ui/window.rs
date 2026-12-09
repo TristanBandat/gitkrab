@@ -11,9 +11,36 @@ use crate::settings;
 use crate::snapshot::{Row, RowKind, Snapshot};
 use crate::ui::commit_list::{Cause, CommitList, Direction};
 use crate::ui::details::Details;
+use crate::ui::theme;
 use crate::worker::{Update, Worker};
 
 const CSS: &str = "
+    /* Ferris's orange, as in the icon, instead of GTK's blue. */
+    @define-color gitkrab_orange #f74c00;
+    @define-color accent_bg_color @gitkrab_orange;
+    @define-color accent_color #d94300;
+    @define-color theme_selected_bg_color @gitkrab_orange;
+
+    /* The header bar, or on Windows the toolbar below the title bar. */
+    headerbar, headerbar:backdrop, .toolbar {
+        background: @gitkrab_orange;
+        color: white;
+        box-shadow: none;
+    }
+    headerbar button, headerbar .title, .toolbar button {
+        color: white;
+    }
+    headerbar button, .toolbar button {
+        background: alpha(black, 0.12);
+    }
+    headerbar button:hover, .toolbar button:hover {
+        background: alpha(black, 0.2);
+    }
+    headerbar button:checked, .toolbar button:checked {
+        background: alpha(black, 0.32);
+    }
+    .toolbar { padding: 6px; }
+
     .commits > listview > row > cell { padding: 0 6px; }
     .commits > listview > row > cell:first-child { padding: 0; }
     .commits > listview > row:selected,
@@ -21,7 +48,7 @@ const CSS: &str = "
         color: @theme_text_color;
     }
     .commits > listview > row:selected {
-        background-color: alpha(@theme_selected_bg_color, 0.35);
+        background-color: alpha(@theme_selected_bg_color, 0.28);
     }
     .halves > separator {
         min-height: 7px;
@@ -76,6 +103,23 @@ pub fn show_repo(app: &gtk::Application, repo: Repo) {
         }
     });
 
+    if let Some(dark) = settings::load_dark_mode() {
+        theme::set_dark(dark);
+    }
+    let dark_mode = gtk::ToggleButton::builder()
+        .icon_name("weather-clear-night-symbolic")
+        .tooltip_text("Dark mode")
+        .active(theme::is_dark())
+        .build();
+    let for_colors = details.clone();
+    dark_mode.connect_toggled(move |button| {
+        theme::set_dark(button.is_active());
+        for_colors.set_dark(button.is_active());
+        if let Err(error) = settings::save_dark_mode(button.is_active()) {
+            eprintln!("gitkrab: cannot save the settings: {error:#}");
+        }
+    });
+
     let search = gtk::SearchEntry::builder()
         .placeholder_text("Search message, author, ref or ID")
         .width_chars(32)
@@ -84,11 +128,11 @@ pub fn show_repo(app: &gtk::Application, repo: Repo) {
     previous.set_tooltip_text(Some("Previous match (Shift+F3)"));
     let next = gtk::Button::from_icon_name("go-down-symbolic");
     next.set_tooltip_text(Some("Next match (F3)"));
-    let header = gtk::HeaderBar::new();
-    header.pack_start(&copy_id);
-    header.pack_end(&next);
-    header.pack_end(&previous);
-    header.pack_end(&search);
+    // Left and right.
+    let tools: [&[&gtk::Widget]; 2] = [
+        &[copy_id.upcast_ref(), dark_mode.upcast_ref()],
+        &[search.upcast_ref(), previous.upcast_ref(), next.upcast_ref()],
+    ];
 
     let panes = gtk::Paned::builder()
         .orientation(gtk::Orientation::Vertical)
@@ -108,17 +152,25 @@ pub fn show_repo(app: &gtk::Application, repo: Repo) {
         .css_classes(["status"])
         .build();
     let content = gtk::Box::new(gtk::Orientation::Vertical, 0);
-    content.append(&panes);
-    content.append(&status);
-
     let window = gtk::ApplicationWindow::builder()
         .application(app)
         .title(format!("{name} - gitkrab"))
         .default_width(1200)
         .default_height(850)
-        .titlebar(&header)
         .child(&content)
         .build();
+    // A header bar makes GTK draw the window frame itself, which Windows can't
+    // snap or resize properly (see main.rs). There the buttons go into a
+    // toolbar below the native frame.
+    if cfg!(windows) {
+        content.append(&toolbar(&tools));
+    } else {
+        window.set_titlebar(Some(&header_bar(&tools)));
+    }
+    content.append(&panes);
+    content.append(&status);
+
+    theme::follow_in_title_bar(window.upcast_ref());
 
     let this = Rc::new(Window { window, list, details, search, status, worker });
     this.connect_search(&previous, &next);
@@ -210,6 +262,33 @@ impl Window {
     }
 }
 
+/// The toggles on the left, the search on the right.
+fn header_bar([start, end]: &[&[&gtk::Widget]; 2]) -> gtk::HeaderBar {
+    let header = gtk::HeaderBar::new();
+    for widget in *start {
+        header.pack_start(*widget);
+    }
+    // `pack_end` fills from the right edge inwards.
+    for widget in end.iter().rev() {
+        header.pack_end(*widget);
+    }
+    header
+}
+
+/// The same layout as `header_bar`, as an ordinary row in the window.
+fn toolbar([start, end]: &[&[&gtk::Widget]; 2]) -> gtk::Box {
+    let toolbar = gtk::Box::builder().spacing(6).css_classes(["toolbar"]).build();
+    for widget in *start {
+        toolbar.append(*widget);
+    }
+    let space = gtk::Box::builder().hexpand(true).build();
+    toolbar.append(&space);
+    for widget in *end {
+        toolbar.append(*widget);
+    }
+    toolbar
+}
+
 fn copy_commit_id(widget: &impl IsA<gtk::Widget>, target: &DiffTarget) {
     if let DiffTarget::Commit(id) = target {
         widget.clipboard().set_text(id);
@@ -256,6 +335,7 @@ pub fn show_chooser(app: &gtk::Application, problem: &str) {
         .default_width(450)
         .child(&content)
         .build();
+    theme::follow_in_title_bar(window.upcast_ref());
 
     let (app, parent) = (app.clone(), window.clone());
     button.connect_clicked(move |_| {

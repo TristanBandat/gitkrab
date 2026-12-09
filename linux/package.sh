@@ -13,7 +13,8 @@ name=gitkrab-$version-linux-x64
 out=dist/$name
 rm -rf "$out" "$out.tar.gz"
 mkdir -p "$out"
-cp target/$target/release/gitkrab gitkrab.desktop README.md LICENSE "$out/"
+cp target/$target/release/gitkrab io.github.gitkrab.desktop data/icons/io.github.gitkrab.svg \
+    README.md LICENSE "$out/"
 strip "$out/gitkrab"
 
 # GTK comes from the system; the Rust libraries are part of the program.
