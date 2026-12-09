@@ -85,6 +85,9 @@ fn set_title_bar(window: &gtk::Window, dark: bool) -> bool {
     use windows_sys::Win32::Graphics::Dwm::{
         DWMWA_CAPTION_COLOR, DWMWA_TEXT_COLOR, DWMWA_USE_IMMERSIVE_DARK_MODE, DwmSetWindowAttribute,
     };
+    use windows_sys::Win32::UI::Controls::{
+        SetWindowThemeAttribute, WTA_NONCLIENT, WTA_OPTIONS, WTNCA_NODRAWICON,
+    };
     // Only there once the window is realized.
     let Some(surface) = window.surface().and_downcast::<gdk_win32::Win32Surface>() else {
         return false;
@@ -107,6 +110,19 @@ fn set_title_bar(window: &gtk::Window, dark: bool) -> bool {
                 size_of::<u32>() as u32,
             );
         }
+    }
+    // The orange crab can't be seen on the orange title bar, so leave it out
+    // there. The taskbar and Alt+Tab still show it, and clicking where it was
+    // still opens the window menu.
+    let options = WTA_OPTIONS { dwFlags: WTNCA_NODRAWICON, dwMask: WTNCA_NODRAWICON };
+    // SAFETY: as above.
+    unsafe {
+        SetWindowThemeAttribute(
+            window,
+            WTA_NONCLIENT,
+            (&raw const options).cast(),
+            size_of::<WTA_OPTIONS>() as u32,
+        );
     }
     true
 }

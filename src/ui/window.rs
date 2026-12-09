@@ -107,7 +107,7 @@ pub fn show_repo(app: &gtk::Application, repo: Repo) {
         theme::set_dark(dark);
     }
     let dark_mode = gtk::ToggleButton::builder()
-        .icon_name("weather-clear-night-symbolic")
+        .icon_name("gitkrab-dark-mode-symbolic")
         .tooltip_text("Dark mode")
         .active(theme::is_dark())
         .build();
