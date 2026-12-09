@@ -43,6 +43,10 @@ pub struct CommitList {
     /// Set while we change the list ourselves, to ignore GTK's signals.
     updating: Cell<bool>,
     cause: Cell<Cause>,
+    /// How far the selected row is from the upper edge, while it is in view.
+    /// When the divider moves, it stays there.
+    anchor: Cell<Option<f64>>,
+    page_size: Cell<f64>,
 }
 
 impl CommitList {
@@ -85,7 +89,10 @@ impl CommitList {
             selected: RefCell::default(),
             updating: Cell::new(false),
             cause: Cell::new(Cause::User),
+            anchor: Cell::new(None),
+            page_size: Cell::new(0.0),
         });
+        list.connect_resizing();
         // A weak reference: the list owns the selection, so if the selection's
         // closure owned the list, neither could ever be freed.
         let weak = Rc::downgrade(&list);
@@ -99,6 +106,7 @@ impl CommitList {
             if let Some(target) = target {
                 on_select(target, list.cause.get());
             }
+            list.remember_anchor();
         });
         list
     }
@@ -218,11 +226,67 @@ impl CommitList {
         snapshot.rows.iter().position(|row| is_target(row, target)).map(|position| position as u32)
     }
 
+    /// Keeps the selected row in place when the list gets taller or shorter.
+    fn connect_resizing(self: &Rc<Self>) {
+        let adjustment = self.widget.vadjustment();
+        // GTK reports a new height with `changed`, and a scroll position it
+        // has to correct because of it only after that, with `value-changed`.
+        let weak = Rc::downgrade(self);
+        adjustment.connect_changed(move |adjustment| {
+            let Some(list) = weak.upgrade() else { return };
+            let page_size = adjustment.page_size();
+            if page_size != list.page_size.replace(page_size) {
+                list.keep_anchor();
+            }
+        });
+        let weak = Rc::downgrade(self);
+        adjustment.connect_value_changed(move |adjustment| {
+            if let Some(list) = weak.upgrade()
+                && adjustment.page_size() == list.page_size.get()
+            {
+                list.remember_anchor();
+            }
+        });
+    }
+
+    /// The selected row, or HEAD if nothing is selected.
+    fn anchor_row(&self) -> Option<u32> {
+        match self.selection.selected() {
+            gtk::INVALID_LIST_POSITION => {
+                let snapshot = self.snapshot.borrow();
+                snapshot.rows.iter().position(|row| row.is_head).map(|position| position as u32)
+            }
+            position => Some(position),
+        }
+    }
+
+    fn remember_anchor(&self) {
+        let adjustment = self.widget.vadjustment();
+        let height = row_height(&adjustment, self.store.n_items());
+        let anchor = self.anchor_row().and_then(|position| {
+            let offset = position as f64 * height - adjustment.value();
+            let visible = offset >= 0.0 && offset + height <= adjustment.page_size();
+            visible.then_some(offset)
+        });
+        self.anchor.set(anchor);
+    }
+
+    fn keep_anchor(&self) {
+        let (Some(offset), Some(position)) = (self.anchor.get(), self.anchor_row()) else {
+            return;
+        };
+        let adjustment = self.widget.vadjustment();
+        let height = row_height(&adjustment, self.store.n_items());
+        // If the list got too short for that, the row stays at the lower edge.
+        let offset = offset.min(adjustment.page_size() - height).max(0.0);
+        adjustment.set_value(position as f64 * height - offset);
+    }
+
     /// The row at the upper edge and how many pixels of it are scrolled out of
     /// view. `None` if the list is scrolled to the very top.
     fn top_row(&self, snapshot: &Snapshot) -> Option<(DiffTarget, f64)> {
         let scrolled = self.widget.vadjustment();
-        let height = scrolled.upper() / snapshot.rows.len().max(1) as f64;
+        let height = row_height(&scrolled, snapshot.rows.len() as u32);
         if scrolled.value() < 1.0 || height < 1.0 {
             return None;
         }
@@ -246,12 +310,17 @@ impl CommitList {
         // so the final position can't be set before that.
         let frames = Cell::new(0);
         self.widget.add_tick_callback(move |_, _| {
-            let height = adjustment.upper() / count.max(1) as f64;
+            let height = row_height(&adjustment, count);
             adjustment.set_value(position as f64 * height + offset);
             frames.set(frames.get() + 1);
             if frames.get() < 2 { glib::ControlFlow::Continue } else { glib::ControlFlow::Break }
         });
     }
+}
+
+/// All rows are equally tall.
+fn row_height(adjustment: &gtk::Adjustment, rows: u32) -> f64 {
+    adjustment.upper() / rows.max(1) as f64
 }
 
 /// Like `row.target() == *target`, but without copying every ID.
