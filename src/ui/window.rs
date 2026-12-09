@@ -144,6 +144,8 @@ pub fn show_repo(app: &gtk::Application, repo: Repo) {
     content.append(&panes);
     content.append(&status);
 
+    theme::follow_in_title_bar(window.upcast_ref());
+
     let this = Rc::new(Window { window, list, details, search, status, worker });
     this.connect_search(&previous, &next);
     this.connect_keys();
@@ -307,6 +309,7 @@ pub fn show_chooser(app: &gtk::Application, problem: &str) {
         .default_width(450)
         .child(&content)
         .build();
+    theme::follow_in_title_bar(window.upcast_ref());
 
     let (app, parent) = (app.clone(), window.clone());
     button.connect_clicked(move |_| {

@@ -34,3 +34,42 @@ fn color_scheme(settings: &gtk::Settings) -> Option<i32> {
     settings.find_property(COLOR_SCHEME)?;
     settings.property_value(COLOR_SCHEME).transform::<i32>().ok()?.get().ok()
 }
+
+/// Windows draws the title bar itself, and only dark when asked to. This
+/// asks for it now and whenever GTK switches between light and dark.
+#[cfg(windows)]
+pub fn follow_in_title_bar(window: &gtk::Window) {
+    window.connect_realize(set_title_bar);
+    if let Some(settings) = gtk::Settings::default() {
+        let window = window.downgrade();
+        settings.connect_notify_local(None, move |_, _| {
+            if let Some(window) = window.upgrade() {
+                set_title_bar(&window);
+            }
+        });
+    }
+}
+
+/// Other systems leave the title bar to GTK, which follows the theme.
+#[cfg(not(windows))]
+pub fn follow_in_title_bar(_window: &gtk::Window) {}
+
+#[cfg(windows)]
+fn set_title_bar(window: &gtk::Window) {
+    use windows_sys::Win32::Graphics::Dwm::{DWMWA_USE_IMMERSIVE_DARK_MODE, DwmSetWindowAttribute};
+    // Only there once the window is realized.
+    let Some(surface) = window.surface().and_downcast::<gdk_win32::Win32Surface>() else {
+        return;
+    };
+    let dark = i32::from(is_dark());
+    // SAFETY: the handle belongs to a live window, and the attribute takes a
+    // 32-bit BOOL, whose address and size are passed.
+    unsafe {
+        DwmSetWindowAttribute(
+            surface.handle().0,
+            DWMWA_USE_IMMERSIVE_DARK_MODE as _,
+            (&raw const dark).cast(),
+            size_of::<i32>() as u32,
+        );
+    }
+}

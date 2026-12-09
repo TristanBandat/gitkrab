@@ -15,6 +15,10 @@ async-channel = "2"
 gtk = { version = "0.11", package = "gtk4", features = ["v4_12"] }
 notify = "9"
 
+[target.'cfg(windows)'.dependencies]
+gdk-win32 = { version = "0.11", package = "gdk4-win32" }
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Graphics_Dwm"] }
+
 [dev-dependencies]
 tempfile = "3"
 
