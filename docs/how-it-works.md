@@ -64,6 +64,14 @@ others still pass?
   doesn't have. `mod imp` holds our data and overridden methods, and
   `glib::wrapper!` creates the type that the rest of the program uses.
 
+- **Conditional compilation.** `#[cfg(windows)]` in `main.rs` removes the code
+  below it on other systems; it isn't even compiled there. `cfg!(windows)` in
+  `window.rs` is just `true` or `false`: both branches are compiled and checked,
+  and the optimizer drops the unused one.
+- **`unsafe`.** `std::env::set_var` is `unsafe` since Rust 2024, because another
+  thread could read the environment at the same moment. The `SAFETY:` comment
+  says why that can't happen there.
+
 *Try:* change `LINE_COLORS` or `LANE_WIDTH` in `graph_cell.rs`.
 
 ## 4. `watcher.rs` and `worker.rs`: updating by itself
