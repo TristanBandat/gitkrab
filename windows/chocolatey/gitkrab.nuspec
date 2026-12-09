@@ -6,6 +6,7 @@
     <version>0.0.0</version>
     <title>gitkrab</title>
     <authors>Tristan Bandat</authors>
+    <iconUrl>https://raw.githubusercontent.com/TristanBandat/gitkrab/main/data/icons/hicolor/256x256/apps/io.github.gitkrab.png</iconUrl>
     <projectUrl>https://github.com/TristanBandat/gitkrab</projectUrl>
     <projectSourceUrl>https://github.com/TristanBandat/gitkrab</projectSourceUrl>
     <packageSourceUrl>https://github.com/TristanBandat/gitkrab/tree/main/windows/chocolatey</packageSourceUrl>

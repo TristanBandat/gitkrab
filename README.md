@@ -1,3 +1,5 @@
+<img src="data/icons/io.github.gitkrab.svg" alt="" width="96" align="right">
+
 # gitkrab
 
 Like `gitk --all`, but it refreshes itself. Commits, branch switches, rebases,
@@ -34,3 +36,6 @@ preview it:
 
 [MIT](LICENSE). The Windows packages contain other libraries; their licenses are
 in the `licenses` folder there.
+
+The icon is [Ferris](https://rustacean.net) the crab by Karen Rustad Tölva
+(public domain), with a git badge.

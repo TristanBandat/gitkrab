@@ -16,6 +16,9 @@ Usage: gitkrab [PATH]
 
 PATH is any directory in a git repository; the default is the current one.";
 
+/// Also the name of the icon and of the .desktop file.
+const APP_ID: &str = "io.github.gitkrab";
+
 fn main() -> glib::ExitCode {
     let argument = std::env::args_os().nth(1);
     if argument.as_ref().is_some_and(|a| a == "--help" || a == "-h") {
@@ -45,11 +48,15 @@ fn main() -> glib::ExitCode {
         }
     }
 
+    // The icons, built into the program by build.rs.
+    gio::resources_register_include!("gitkrab.gresource").expect("the built-in files are valid");
     let app = gtk::Application::builder()
-        .application_id("io.github.gitkrab")
+        .application_id(APP_ID)
         // Every start opens its own window, for its own repository.
         .flags(gio::ApplicationFlags::NON_UNIQUE)
         .build();
+    // GTK finds the icon under the application's ID, in the files above.
+    app.connect_startup(|_| gtk::Window::set_default_icon_name(APP_ID));
     app.connect_activate(move |app| match &repo {
         Ok(repo) => ui::show_repo(app, repo.clone()),
         Err(error) => ui::show_chooser(app, &format!("{error:#}")),

@@ -33,8 +33,11 @@ overrides:
 contents:
   - src: ${PACKAGE}/gitkrab
     dst: /usr/bin/gitkrab
-  - src: gitkrab.desktop
-    dst: /usr/share/applications/gitkrab.desktop
+  # Named after the application's ID, so that desktops match it to the window.
+  - src: io.github.gitkrab.desktop
+    dst: /usr/share/applications/io.github.gitkrab.desktop
+  - src: data/icons/io.github.gitkrab.svg
+    dst: /usr/share/icons/hicolor/scalable/apps/io.github.gitkrab.svg
 
   # Debian keeps license texts with the documentation.
   - src: LICENSE

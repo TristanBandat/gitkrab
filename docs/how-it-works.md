@@ -72,6 +72,10 @@ others still pass?
   thread could read the environment at the same moment. The `SAFETY:` comment
   says why that can't happen there.
 
+- **Build scripts.** Cargo runs `build.rs` before compiling the program. Here it
+  packs the icons into the program, so the window has its icon wherever the
+  program runs, and gives the Windows `.exe` its icon.
+
 *Try:* change `LINE_COLORS` or `LANE_WIDTH` in `graph_cell.rs`.
 
 ## 4. `watcher.rs` and `worker.rs`: updating by itself
