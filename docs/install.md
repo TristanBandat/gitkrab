@@ -59,11 +59,13 @@ cargo install --path .
 
 ### "Open With" in the file manager
 
-The packages set this up. Otherwise, copy `gitkrab.desktop` from the download or
-the repository:
+The packages set this up. Otherwise, copy `io.github.gitkrab.desktop` and the
+icon from the download or the repository (the icon is in `data/icons` there):
 
 ```sh
-cp gitkrab.desktop ~/.local/share/applications/
+cp io.github.gitkrab.desktop ~/.local/share/applications/
+mkdir -p ~/.local/share/icons/hicolor/scalable/apps
+cp io.github.gitkrab.svg ~/.local/share/icons/hicolor/scalable/apps/
 ```
 
 ## Windows
