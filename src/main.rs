@@ -32,13 +32,17 @@ fn main() -> glib::ExitCode {
         return glib::ExitCode::FAILURE;
     }
 
-    // On Windows GTK draws the window frame itself, unless told otherwise.
-    // Its frame can't snap to the screen edges and has a black border.
+    // On Windows, by default GTK draws the window frame itself, which can't
+    // snap to the screen edges. And it draws with the GPU, which makes resizing
+    // slow and leaves a black border. Drawing with the CPU (cairo) is smooth
+    // for a window like this one. Variables set by the user take precedence.
     #[cfg(windows)]
-    if std::env::var_os("GTK_CSD").is_none() {
-        // SAFETY: no other thread is running yet that could read the
-        // environment at the same time.
-        unsafe { std::env::set_var("GTK_CSD", "0") };
+    for (name, value) in [("GTK_CSD", "0"), ("GSK_RENDERER", "cairo")] {
+        if std::env::var_os(name).is_none() {
+            // SAFETY: no other thread is running yet that could read the
+            // environment at the same time.
+            unsafe { std::env::set_var(name, value) };
+        }
     }
 
     let app = gtk::Application::builder()
