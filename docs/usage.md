@@ -48,7 +48,9 @@ delete the `dark-mode` line there.
 - Moving the divider between the two halves keeps the selected commit at the
   same height, or at the lower edge if the list gets too short.
 - On Windows the window has the normal Windows frame, so snapping works. The
-  buttons sit in a bar below it.
+  buttons sit in a bar below it. It is drawn without the graphics card, which
+  makes resizing smooth there; to try GTK's other renderers, set
+  `GSK_RENDERER` to `gl` or `vulkan` before starting it.
 - It never contacts a remote. `origin/...` moves when something else runs
   `git fetch`, `pull` or `push`.
 - If the system runs out of file watches, a red bar says so and the program
