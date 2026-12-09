@@ -35,8 +35,9 @@ fn color_scheme(settings: &gtk::Settings) -> Option<i32> {
     settings.property_value(COLOR_SCHEME).transform::<i32>().ok()?.get().ok()
 }
 
-/// Windows draws the title bar itself, and only dark when asked to. This
-/// asks for it now and whenever GTK switches between light and dark.
+/// Windows draws the title bar itself. This makes it orange like the header
+/// on other systems, and dark when the window is dark, now and whenever GTK
+/// switches between light and dark.
 #[cfg(windows)]
 pub fn follow_in_title_bar(window: &gtk::Window) {
     use std::cell::Cell;
@@ -81,21 +82,31 @@ pub fn follow_in_title_bar(_window: &gtk::Window) {}
 #[cfg(windows)]
 /// Returns false if the window has no title bar yet.
 fn set_title_bar(window: &gtk::Window, dark: bool) -> bool {
-    use windows_sys::Win32::Graphics::Dwm::{DWMWA_USE_IMMERSIVE_DARK_MODE, DwmSetWindowAttribute};
+    use windows_sys::Win32::Graphics::Dwm::{
+        DWMWA_CAPTION_COLOR, DWMWA_TEXT_COLOR, DWMWA_USE_IMMERSIVE_DARK_MODE, DwmSetWindowAttribute,
+    };
     // Only there once the window is realized.
     let Some(surface) = window.surface().and_downcast::<gdk_win32::Win32Surface>() else {
         return false;
     };
-    let dark = i32::from(dark);
-    // SAFETY: the handle belongs to a live window, and the attribute takes a
-    // 32-bit BOOL, whose address and size are passed.
-    unsafe {
-        DwmSetWindowAttribute(
-            surface.handle().0,
-            DWMWA_USE_IMMERSIVE_DARK_MODE as _,
-            (&raw const dark).cast(),
-            size_of::<i32>() as u32,
-        );
+    let window = surface.handle().0;
+    // Each attribute is a 32-bit number; colours are written 0x00BBGGRR.
+    // Windows 10 ignores the colours and keeps its own.
+    for (attribute, value) in [
+        (DWMWA_USE_IMMERSIVE_DARK_MODE, u32::from(dark)),
+        (DWMWA_CAPTION_COLOR, 0x00_00_4c_f7), // #f74c00, as in the CSS
+        (DWMWA_TEXT_COLOR, 0x00_ff_ff_ff),
+    ] {
+        // SAFETY: the handle belongs to a live window, and the value's address
+        // and size are passed.
+        unsafe {
+            DwmSetWindowAttribute(
+                window,
+                attribute as _,
+                (&raw const value).cast(),
+                size_of::<u32>() as u32,
+            );
+        }
     }
     true
 }

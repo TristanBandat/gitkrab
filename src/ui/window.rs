@@ -15,6 +15,32 @@ use crate::ui::theme;
 use crate::worker::{Update, Worker};
 
 const CSS: &str = "
+    /* Ferris's orange, as in the icon, instead of GTK's blue. */
+    @define-color gitkrab_orange #f74c00;
+    @define-color accent_bg_color @gitkrab_orange;
+    @define-color accent_color #d94300;
+    @define-color theme_selected_bg_color @gitkrab_orange;
+
+    /* The header bar, or on Windows the toolbar below the title bar. */
+    headerbar, headerbar:backdrop, .toolbar {
+        background: @gitkrab_orange;
+        color: white;
+        box-shadow: none;
+    }
+    headerbar button, headerbar .title, .toolbar button {
+        color: white;
+    }
+    headerbar button, .toolbar button {
+        background: alpha(black, 0.12);
+    }
+    headerbar button:hover, .toolbar button:hover {
+        background: alpha(black, 0.2);
+    }
+    headerbar button:checked, .toolbar button:checked {
+        background: alpha(black, 0.32);
+    }
+    .toolbar { padding: 6px; }
+
     .commits > listview > row > cell { padding: 0 6px; }
     .commits > listview > row > cell:first-child { padding: 0; }
     .commits > listview > row:selected,
@@ -22,7 +48,7 @@ const CSS: &str = "
         color: @theme_text_color;
     }
     .commits > listview > row:selected {
-        background-color: alpha(@theme_selected_bg_color, 0.35);
+        background-color: alpha(@theme_selected_bg_color, 0.28);
     }
     .halves > separator {
         min-height: 7px;
