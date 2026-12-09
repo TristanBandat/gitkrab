@@ -84,11 +84,12 @@ pub fn show_repo(app: &gtk::Application, repo: Repo) {
     previous.set_tooltip_text(Some("Previous match (Shift+F3)"));
     let next = gtk::Button::from_icon_name("go-down-symbolic");
     next.set_tooltip_text(Some("Next match (F3)"));
-    let header = gtk::HeaderBar::new();
-    header.pack_start(&copy_id);
-    header.pack_end(&next);
-    header.pack_end(&previous);
-    header.pack_end(&search);
+    let tools = [
+        copy_id.upcast_ref::<gtk::Widget>(),
+        search.upcast_ref(),
+        previous.upcast_ref(),
+        next.upcast_ref(),
+    ];
 
     let panes = gtk::Paned::builder()
         .orientation(gtk::Orientation::Vertical)
@@ -108,17 +109,23 @@ pub fn show_repo(app: &gtk::Application, repo: Repo) {
         .css_classes(["status"])
         .build();
     let content = gtk::Box::new(gtk::Orientation::Vertical, 0);
-    content.append(&panes);
-    content.append(&status);
-
     let window = gtk::ApplicationWindow::builder()
         .application(app)
         .title(format!("{name} - gitkrab"))
         .default_width(1200)
         .default_height(850)
-        .titlebar(&header)
         .child(&content)
         .build();
+    // A header bar makes GTK draw the whole window frame itself. Windows then
+    // can't snap or resize the window properly, so it keeps its own frame
+    // there, and the buttons go into a toolbar below it.
+    if cfg!(windows) {
+        content.append(&toolbar(&tools));
+    } else {
+        window.set_titlebar(Some(&header_bar(&tools)));
+    }
+    content.append(&panes);
+    content.append(&status);
 
     let this = Rc::new(Window { window, list, details, search, status, worker });
     this.connect_search(&previous, &next);
@@ -208,6 +215,31 @@ impl Window {
         });
         self.window.add_controller(keys);
     }
+}
+
+/// The copy button on the left, the search on the right.
+fn header_bar(tools: &[&gtk::Widget; 4]) -> gtk::HeaderBar {
+    let [copy_id, search @ ..] = tools;
+    let header = gtk::HeaderBar::new();
+    header.pack_start(*copy_id);
+    // `pack_end` fills from the right edge inwards.
+    for widget in search.iter().rev() {
+        header.pack_end(*widget);
+    }
+    header
+}
+
+/// The same layout as `header_bar`, as an ordinary row in the window.
+fn toolbar(tools: &[&gtk::Widget; 4]) -> gtk::Box {
+    let [copy_id, search @ ..] = tools;
+    let toolbar = gtk::Box::builder().spacing(6).css_classes(["toolbar"]).build();
+    toolbar.append(*copy_id);
+    let space = gtk::Box::builder().hexpand(true).build();
+    toolbar.append(&space);
+    for widget in search {
+        toolbar.append(*widget);
+    }
+    toolbar
 }
 
 fn copy_commit_id(widget: &impl IsA<gtk::Widget>, target: &DiffTarget) {
