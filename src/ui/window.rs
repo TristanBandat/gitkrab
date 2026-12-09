@@ -116,9 +116,9 @@ pub fn show_repo(app: &gtk::Application, repo: Repo) {
         .default_height(850)
         .child(&content)
         .build();
-    // A header bar makes GTK draw the whole window frame itself. Windows then
-    // can't snap or resize the window properly, so it keeps its own frame
-    // there, and the buttons go into a toolbar below it.
+    // A header bar makes GTK draw the window frame itself, which Windows can't
+    // snap or resize properly (see main.rs). There the buttons go into a
+    // toolbar below the native frame.
     if cfg!(windows) {
         content.append(&toolbar(&tools));
     } else {
