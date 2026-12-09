@@ -11,6 +11,7 @@ use crate::settings;
 use crate::snapshot::{Row, RowKind, Snapshot};
 use crate::ui::commit_list::{Cause, CommitList, Direction};
 use crate::ui::details::Details;
+use crate::ui::theme;
 use crate::worker::{Update, Worker};
 
 const CSS: &str = "
@@ -76,6 +77,23 @@ pub fn show_repo(app: &gtk::Application, repo: Repo) {
         }
     });
 
+    if let Some(dark) = settings::load_dark_mode() {
+        theme::set_dark(dark);
+    }
+    let dark_mode = gtk::ToggleButton::builder()
+        .icon_name("weather-clear-night-symbolic")
+        .tooltip_text("Dark mode")
+        .active(theme::is_dark())
+        .build();
+    let for_colors = details.clone();
+    dark_mode.connect_toggled(move |button| {
+        theme::set_dark(button.is_active());
+        for_colors.set_dark(button.is_active());
+        if let Err(error) = settings::save_dark_mode(button.is_active()) {
+            eprintln!("gitkrab: cannot save the settings: {error:#}");
+        }
+    });
+
     let search = gtk::SearchEntry::builder()
         .placeholder_text("Search message, author, ref or ID")
         .width_chars(32)
@@ -84,11 +102,10 @@ pub fn show_repo(app: &gtk::Application, repo: Repo) {
     previous.set_tooltip_text(Some("Previous match (Shift+F3)"));
     let next = gtk::Button::from_icon_name("go-down-symbolic");
     next.set_tooltip_text(Some("Next match (F3)"));
-    let tools = [
-        copy_id.upcast_ref::<gtk::Widget>(),
-        search.upcast_ref(),
-        previous.upcast_ref(),
-        next.upcast_ref(),
+    // Left and right.
+    let tools: [&[&gtk::Widget]; 2] = [
+        &[copy_id.upcast_ref(), dark_mode.upcast_ref()],
+        &[search.upcast_ref(), previous.upcast_ref(), next.upcast_ref()],
     ];
 
     let panes = gtk::Paned::builder()
@@ -217,26 +234,28 @@ impl Window {
     }
 }
 
-/// The copy button on the left, the search on the right.
-fn header_bar(tools: &[&gtk::Widget; 4]) -> gtk::HeaderBar {
-    let [copy_id, search @ ..] = tools;
+/// The toggles on the left, the search on the right.
+fn header_bar([start, end]: &[&[&gtk::Widget]; 2]) -> gtk::HeaderBar {
     let header = gtk::HeaderBar::new();
-    header.pack_start(*copy_id);
+    for widget in *start {
+        header.pack_start(*widget);
+    }
     // `pack_end` fills from the right edge inwards.
-    for widget in search.iter().rev() {
+    for widget in end.iter().rev() {
         header.pack_end(*widget);
     }
     header
 }
 
 /// The same layout as `header_bar`, as an ordinary row in the window.
-fn toolbar(tools: &[&gtk::Widget; 4]) -> gtk::Box {
-    let [copy_id, search @ ..] = tools;
+fn toolbar([start, end]: &[&[&gtk::Widget]; 2]) -> gtk::Box {
     let toolbar = gtk::Box::builder().spacing(6).css_classes(["toolbar"]).build();
-    toolbar.append(*copy_id);
+    for widget in *start {
+        toolbar.append(*widget);
+    }
     let space = gtk::Box::builder().hexpand(true).build();
     toolbar.append(&space);
-    for widget in search {
+    for widget in *end {
         toolbar.append(*widget);
     }
     toolbar
