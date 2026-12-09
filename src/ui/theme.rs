@@ -20,12 +20,13 @@ pub fn is_dark() -> bool {
 /// Overrides the system's choice until the program ends.
 pub fn set_dark(dark: bool) {
     let Some(settings) = gtk::Settings::default() else { return };
-    settings.set_gtk_application_prefer_dark_theme(dark);
     let value = settings.find_property(COLOR_SCHEME).and_then(|spec| {
         glib::EnumClass::with_type(spec.value_type())?.to_value(if dark { DARK } else { LIGHT })
     });
-    if let Some(value) = value {
-        settings.set_property_from_value(COLOR_SCHEME, &value);
+    match value {
+        Some(value) => settings.set_property_from_value(COLOR_SCHEME, &value),
+        // Newer versions warn about this older setting, so only for older ones.
+        None => settings.set_gtk_application_prefer_dark_theme(dark),
     }
 }
 
