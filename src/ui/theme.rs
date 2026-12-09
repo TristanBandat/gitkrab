@@ -39,14 +39,38 @@ fn color_scheme(settings: &gtk::Settings) -> Option<i32> {
 /// asks for it now and whenever GTK switches between light and dark.
 #[cfg(windows)]
 pub fn follow_in_title_bar(window: &gtk::Window) {
-    window.connect_realize(set_title_bar);
-    if let Some(settings) = gtk::Settings::default() {
-        let window = window.downgrade();
-        settings.connect_notify_local(None, move |_, _| {
-            if let Some(window) = window.upgrade() {
-                set_title_bar(&window);
-            }
-        });
+    use std::cell::Cell;
+    use std::rc::Rc;
+
+    // What the title bar was last set to: Windows is only called when that
+    // changes, since every call makes it redraw the window frame.
+    let applied = Rc::new(Cell::new(None));
+    let for_realize = applied.clone();
+    window.connect_realize(move |window| {
+        // A new window starts light.
+        for_realize.set(None);
+        update_title_bar(window, &for_realize);
+    });
+    let Some(settings) = gtk::Settings::default() else { return };
+    let window = window.downgrade();
+    let update = move |_: &gtk::Settings, _: &glib::ParamSpec| {
+        if let Some(window) = window.upgrade() {
+            update_title_bar(&window, &applied);
+        }
+    };
+    // Only the settings that decide between light and dark, not every one.
+    for name in ["gtk-application-prefer-dark-theme", "gtk-theme-name", COLOR_SCHEME] {
+        if settings.find_property(name).is_some() {
+            settings.connect_notify_local(Some(name), update.clone());
+        }
+    }
+}
+
+#[cfg(windows)]
+fn update_title_bar(window: &gtk::Window, applied: &std::cell::Cell<Option<bool>>) {
+    let dark = is_dark();
+    if applied.get() != Some(dark) && set_title_bar(window, dark) {
+        applied.set(Some(dark));
     }
 }
 
@@ -55,13 +79,14 @@ pub fn follow_in_title_bar(window: &gtk::Window) {
 pub fn follow_in_title_bar(_window: &gtk::Window) {}
 
 #[cfg(windows)]
-fn set_title_bar(window: &gtk::Window) {
+/// Returns false if the window has no title bar yet.
+fn set_title_bar(window: &gtk::Window, dark: bool) -> bool {
     use windows_sys::Win32::Graphics::Dwm::{DWMWA_USE_IMMERSIVE_DARK_MODE, DwmSetWindowAttribute};
     // Only there once the window is realized.
     let Some(surface) = window.surface().and_downcast::<gdk_win32::Win32Surface>() else {
-        return;
+        return false;
     };
-    let dark = i32::from(is_dark());
+    let dark = i32::from(dark);
     // SAFETY: the handle belongs to a live window, and the attribute takes a
     // 32-bit BOOL, whose address and size are passed.
     unsafe {
@@ -72,4 +97,5 @@ fn set_title_bar(window: &gtk::Window) {
             size_of::<i32>() as u32,
         );
     }
+    true
 }
