@@ -32,6 +32,15 @@ fn main() -> glib::ExitCode {
         return glib::ExitCode::FAILURE;
     }
 
+    // On Windows GTK draws the window frame itself, unless told otherwise.
+    // Its frame can't snap to the screen edges and has a black border.
+    #[cfg(windows)]
+    if std::env::var_os("GTK_CSD").is_none() {
+        // SAFETY: no other thread is running yet that could read the
+        // environment at the same time.
+        unsafe { std::env::set_var("GTK_CSD", "0") };
+    }
+
     let app = gtk::Application::builder()
         .application_id("io.github.gitkrab")
         // Every start opens its own window, for its own repository.
