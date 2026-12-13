@@ -17,7 +17,8 @@ repository.
 **Website: https://tristanbandat.github.io/gitkrab/**
 
 - [Installation](docs/install.md) on Linux and Windows
-- [Usage](docs/usage.md): keys, copying commit IDs, light and dark, limits
+- [Usage](docs/usage.md): keys, copying commit IDs, light and dark, text size,
+  limits
 - [How it works](docs/how-it-works.md), and the Rust in it
 
 ## Development

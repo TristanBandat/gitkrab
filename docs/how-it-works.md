@@ -56,10 +56,16 @@ others still pass?
 - **Closures.** `connect_clicked(move |_| this.find(...))` passes a function
   that remembers `this`. `move` makes the closure own it, because it will run
   long after the current function has returned.
+- **`thread_local!`.** `text_size.rs` keeps the size and its CSS in `static`s,
+  which every window shares. A plain `static` must be safe to use from any
+  thread, and a `Cell` or a GTK object isn't. `thread_local!` gives each thread
+  its own copy, and GTK only ever uses one thread.
 - **`Weak`.** If A owns B and B's closure owns A, neither is ever freed.
   `Rc::downgrade` gives a reference that doesn't count as an owner.
 - **Traits and generics.** `factory<W: IsA<gtk::Widget>>` works for any widget
-  type, including our own.
+  type, including our own. You can write traits too: `Value` in `settings.rs` is
+  implemented for `bool` and `i32`, so one `read<T: Value>` reads both kinds of
+  setting, and the caller's type decides which.
 - **Subclassing** in `graph_cell.rs`: GTK is a C library with classes, which Rust
   doesn't have. `mod imp` holds our data and overridden methods, and
   `glib::wrapper!` creates the type that the rest of the program uses.
