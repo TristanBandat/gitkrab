@@ -68,10 +68,11 @@ const CSS: &str = "
     }
     .halves > separator {
         min-height: 7px;
-        background-color: @gitkrab_orange;
+        /* Not only the colour: themes like Yaru draw an image over it. */
+        background: @gitkrab_orange;
     }
     .halves > separator:hover {
-        background-color: mix(@gitkrab_orange, black, 0.25);
+        background: mix(@gitkrab_orange, black, 0.25);
     }
     .status { padding: 3px 8px; }
     .status.problem { background: #c30000; color: white; }
