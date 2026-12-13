@@ -13,6 +13,8 @@ files show up within about a second, without pressing Shift+F5.
   stays in place when you move the divider.
 - **Safe:** it only reads. Nothing in it changes your repository.
 - **Light or dark:** it follows the system, or the button at the top.
+- **Readable:** Ctrl+Plus and Ctrl+Minus make the text larger or smaller, as in
+  a browser.
 - **Fast:** a test repository with 100,000 commits loads in under half a second.
 
 [Install it](install.md), then see [how to use it](usage.md). It is written in
