@@ -1,8 +1,11 @@
 //! Larger or smaller text in the commit list and the diff, as in a browser.
 
 use std::cell::{Cell, RefCell};
+use std::rc::Rc;
+use std::time::Duration;
 
-use gtk::gdk;
+use gtk::prelude::*;
+use gtk::{gdk, glib};
 
 /// The sizes Ctrl+Plus and Ctrl+Minus step through, in percent.
 const STEPS: [i32; 12] = [50, 67, 80, 90, 100, 110, 125, 150, 175, 200, 250, 300];
@@ -60,6 +63,53 @@ pub fn set(percent: i32) {
         // Relative to the system's font size, which the parent widgets have.
         provider.load_from_string(&format!(".{CSS_CLASS} {{ font-size: {percent}%; }}"));
     });
+}
+
+/// How long the size stays on screen after the last change.
+const SHOW_FOR: Duration = Duration::from_millis(1200);
+
+/// Shows the size for a moment while it changes, over the middle of the
+/// window, as browsers do in their address bar.
+pub struct Indicator {
+    revealer: gtk::Revealer,
+    label: gtk::Label,
+    /// Counts the changes: only the timer of the last one hides it.
+    shown: Rc<Cell<u64>>,
+}
+
+impl Indicator {
+    pub fn new() -> Indicator {
+        let label = gtk::Label::builder().css_classes(["text-size-indicator"]).build();
+        let revealer = gtk::Revealer::builder()
+            .child(&label)
+            .transition_type(gtk::RevealerTransitionType::Crossfade)
+            .halign(gtk::Align::Center)
+            .valign(gtk::Align::Center)
+            // Clicks go through to the list or the diff below.
+            .can_target(false)
+            .build();
+        Indicator { revealer, label, shown: Rc::default() }
+    }
+
+    /// To be put over the widgets whose text changes size.
+    pub fn widget(&self) -> &gtk::Revealer {
+        &self.revealer
+    }
+
+    pub fn show(&self) {
+        self.label.set_text(&format!("{}%", percent()));
+        self.revealer.set_reveal_child(true);
+        let shown = self.shown.get() + 1;
+        self.shown.set(shown);
+        let (revealer, counter) = (self.revealer.downgrade(), self.shown.clone());
+        glib::timeout_add_local_once(SHOW_FOR, move || {
+            if let Some(revealer) = revealer.upgrade()
+                && counter.get() == shown
+            {
+                revealer.set_reveal_child(false);
+            }
+        });
+    }
 }
 
 #[cfg(test)]
