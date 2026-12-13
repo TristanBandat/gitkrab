@@ -215,7 +215,8 @@ fn create_tags(buffer: &gtk::TextBuffer) {
 fn tag_name(style: Style) -> Option<&'static str> {
     match style {
         Style::Plain => None,
-        Style::FileHeader => Some("file"),
+        // Both get the grey background.
+        Style::CommitHeader | Style::FileHeader => Some("file"),
         Style::HunkHeader => Some("hunk"),
         Style::Added => Some("added"),
         Style::Removed => Some("removed"),

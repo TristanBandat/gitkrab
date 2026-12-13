@@ -12,12 +12,29 @@ repository.
   <img alt="The gitkrab window" src="docs/screenshot.png">
 </picture>
 
+## Usage
+
+    gitkrab            # in any directory of a repository
+    gitkrab PATH       # or for the repository at PATH
+
+| Key | Action |
+|---|---|
+| Up, Down | Previous / next commit |
+| Ctrl+F, F3 / Shift+F3 | Search, next / previous match |
+| Ctrl+Plus, Ctrl+Minus, Ctrl+0 | Larger / smaller / normal text |
+| Ctrl+Q | Close |
+
+Selecting a commit copies its ID; the buttons at the top left switch that and
+dark mode. Both and the text size are remembered. More in the
+[usage guide](docs/usage.md).
+
 ## Documentation
 
 **Website: https://tristanbandat.github.io/gitkrab/**
 
 - [Installation](docs/install.md) on Linux and Windows
-- [Usage](docs/usage.md): keys, copying commit IDs, light and dark, limits
+- [Usage](docs/usage.md): keys, copying commit IDs, light and dark, text size,
+  limits
 - [How it works](docs/how-it-works.md), and the Rust in it
 
 ## Development

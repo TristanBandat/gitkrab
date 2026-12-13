@@ -10,6 +10,7 @@ use gtk::{cairo, gdk, glib, graphene, gsk, pango};
 use crate::git::RefKind;
 use crate::graph::Part;
 use crate::snapshot::{Row, RowKind};
+use crate::ui::text_size;
 
 const LANE_WIDTH: f32 = 14.0;
 const DOT_RADIUS: f64 = 4.5;
@@ -51,7 +52,8 @@ mod imp {
         fn measure(&self, orientation: gtk::Orientation, _for_size: i32) -> (i32, i32, i32, i32) {
             let size = match orientation {
                 gtk::Orientation::Vertical => {
-                    self.obj().create_pango_layout(Some("Ág")).pixel_size().1 + ROW_PADDING
+                    let padding = (f64::from(ROW_PADDING) * text_size::factor()).round() as i32;
+                    self.obj().create_pango_layout(Some("Ág")).pixel_size().1 + padding
                 }
                 _ => 0,
             };
@@ -89,7 +91,8 @@ impl GraphCell {
 
     fn draw(&self, snapshot: &gtk::Snapshot, row: &Row) {
         let (width, height) = (self.width() as f32, self.height() as f32);
-        let wanted = row.graph.width() as f32 * LANE_WIDTH + GAP;
+        let scale = text_size::factor() as f32;
+        let wanted = (row.graph.width() as f32 * LANE_WIDTH + GAP) * scale;
         let graph_width = wanted.min(width * MAX_GRAPH_SHARE).ceil();
         let area = graphene::Rect::new(0.0, 0.0, graph_width, height);
         let drawn = draw_graph(&snapshot.append_cairo(&area), row, height as f64, self.color());
@@ -103,11 +106,11 @@ impl GraphCell {
                 RefKind::Remote => ("#ffddaa", false),
                 RefKind::Other => ("#ddddff", false),
             };
-            x += self.draw_label(snapshot, x, &r.name, background, bold) + 4.0;
+            x += self.draw_label(snapshot, x, &r.name, background, bold) + 4.0 * scale;
         }
         if row.refs.len() > MAX_LABELS {
             let more = format!("+{}", row.refs.len() - MAX_LABELS);
-            x += self.draw_label(snapshot, x, &more, "#dddddd", false) + 4.0;
+            x += self.draw_label(snapshot, x, &more, "#dddddd", false) + 4.0 * scale;
         }
 
         if x < width {
@@ -134,14 +137,15 @@ impl GraphCell {
             attributes.insert(pango::AttrInt::new_weight(pango::Weight::Bold));
             layout.set_attributes(Some(&attributes));
         }
-        let width = layout.pixel_size().0 as f32 + 8.0;
+        let padding = (4.0 * text_size::factor() as f32).round();
+        let width = layout.pixel_size().0 as f32 + 2.0 * padding;
         let bounds = graphene::Rect::new(x + 0.5, 2.5, width - 1.0, self.height() as f32 - 5.0);
         let outline = gsk::RoundedRect::from_rect(bounds, 3.0);
         snapshot.push_rounded_clip(&outline);
         snapshot.append_color(&parse_color(background), &bounds);
         snapshot.pop();
         snapshot.append_border(&outline, &[1.0; 4], &[parse_color("#606060"); 4]);
-        self.draw_text(snapshot, &layout, x + 4.0, &gdk::RGBA::BLACK);
+        self.draw_text(snapshot, &layout, x + padding, &gdk::RGBA::BLACK);
         width
     }
 
@@ -167,10 +171,11 @@ fn draw_graph(
     height: f64,
     foreground: gdk::RGBA,
 ) -> Result<(), cairo::Error> {
-    let lane_x = |lane: u16| (lane as f64 + 0.5) * LANE_WIDTH as f64 + 2.0;
+    let scale = text_size::factor();
+    let lane_x = |lane: u16| ((lane as f64 + 0.5) * LANE_WIDTH as f64 + 2.0) * scale;
     let (dot_x, dot_y) = (lane_x(row.graph.lane), height / 2.0);
 
-    cr.set_line_width(LINE_WIDTH);
+    cr.set_line_width(LINE_WIDTH * scale);
     for line in &row.graph.lines {
         let x = lane_x(line.lane);
         set_color(cr, &parse_color(LINE_COLORS[line.color as usize % LINE_COLORS.len()]));
@@ -195,7 +200,7 @@ fn draw_graph(
         RowKind::Commit(_) if row.is_head => "#ffff00",
         RowKind::Commit(_) => "#6090ff",
     };
-    cr.arc(dot_x, dot_y, DOT_RADIUS, 0.0, TAU);
+    cr.arc(dot_x, dot_y, DOT_RADIUS * scale, 0.0, TAU);
     set_color(cr, &parse_color(fill));
     cr.fill_preserve()?;
     set_color(cr, &foreground);

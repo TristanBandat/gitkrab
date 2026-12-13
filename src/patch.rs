@@ -6,6 +6,8 @@ const MAX_LINE_CHARS: usize = 2000;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Style {
     Plain,
+    /// Commit, Parents, Author and Committer, before the message.
+    CommitHeader,
     FileHeader,
     HunkHeader,
     Added,
@@ -36,6 +38,7 @@ pub struct Patch {
 
 #[derive(Clone, Copy)]
 enum Place {
+    CommitHeader,
     /// The commit's description, before the first file.
     Top,
     FileHeader,
@@ -47,9 +50,14 @@ enum Place {
 
 pub fn parse(raw: &str) -> Patch {
     let mut patch = Patch { text: String::with_capacity(raw.len()), ..Patch::default() };
-    let mut place = Place::Top;
+    // Uncommitted changes have no commit header.
+    let mut place = if raw.starts_with("Commit: ") { Place::CommitHeader } else { Place::Top };
     let mut position = 0;
     for line in raw.split_inclusive('\n') {
+        // An empty line separates the header from the message.
+        if matches!(place, Place::CommitHeader) && line == "\n" {
+            place = Place::Top;
+        }
         // Changed lines always start with '+', '-', ' ' or '\', and commit
         // messages are indented, so this can't be mistaken for content.
         if let Some(rest) = line.strip_prefix("diff --") {
@@ -61,6 +69,7 @@ pub fn parse(raw: &str) -> Patch {
         }
 
         let style = match place {
+            Place::CommitHeader => Style::CommitHeader,
             Place::Top => Style::Plain,
             Place::FileHeader => {
                 if let Some(name) = line.strip_prefix("rename to ")
@@ -138,13 +147,25 @@ mod tests {
         assert_eq!(patch.text, raw);
         assert_eq!(patch.files[0].name, "ä b.txt");
         let styles = styles(&patch);
-        assert_eq!(styles[0].0, Style::Plain);
-        assert_eq!(styles[1].0, Style::FileHeader);
-        assert_eq!(styles[2], (Style::HunkHeader, "@@ -1,2 +1,2 @@\n".into()));
-        assert_eq!(styles[3], (Style::Plain, " same\n".into()));
+        assert_eq!(styles[0], (Style::CommitHeader, "Commit: x\n".into()));
+        assert_eq!(styles[1].0, Style::Plain);
+        assert_eq!(styles[2].0, Style::FileHeader);
+        assert_eq!(styles[3], (Style::HunkHeader, "@@ -1,2 +1,2 @@\n".into()));
+        assert_eq!(styles[4], (Style::Plain, " same\n".into()));
         // Content that looks like a file header.
-        assert_eq!(styles[4], (Style::Removed, "--- old\n".into()));
-        assert_eq!(styles[5], (Style::Added, "+++ new\n".into()));
+        assert_eq!(styles[5], (Style::Removed, "--- old\n".into()));
+        assert_eq!(styles[6], (Style::Added, "+++ new\n".into()));
+    }
+
+    #[test]
+    fn colours_the_commit_header() {
+        let raw = "Commit: x\nParents: y z\nAuthor: A\n\n    Message\n";
+        let commit = styles(&parse(raw));
+        assert_eq!(commit[0], (Style::CommitHeader, "Commit: x\nParents: y z\nAuthor: A\n".into()));
+        assert_eq!(commit[1], (Style::Plain, "\n    Message\n".into()));
+        // Uncommitted changes start with the list of files.
+        let uncommitted = styles(&parse(" a.txt | 1 +\n\ndiff --git a/a.txt b/a.txt\n"));
+        assert_eq!(uncommitted[0].0, Style::Plain);
     }
 
     #[test]

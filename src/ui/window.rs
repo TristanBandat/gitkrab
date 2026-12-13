@@ -11,6 +11,7 @@ use crate::settings;
 use crate::snapshot::{Row, RowKind, Snapshot};
 use crate::ui::commit_list::{Cause, CommitList, Direction};
 use crate::ui::details::Details;
+use crate::ui::text_size::{self, Change};
 use crate::ui::theme;
 use crate::worker::{Update, Worker};
 
@@ -30,13 +31,28 @@ const CSS: &str = "
     headerbar button, headerbar .title, .toolbar button {
         color: white;
     }
-    headerbar button, .toolbar button {
+    /* Only our own buttons: those to minimize, maximize and close the window
+       are deeper down, in windowcontrols, and the theme draws them itself. */
+    headerbar box.start > button, headerbar box.end > button, .toolbar button {
         background: alpha(black, 0.12);
     }
-    headerbar button:hover, .toolbar button:hover {
+    headerbar box.start > button:hover, headerbar box.end > button:hover,
+    .toolbar button:hover {
         background: alpha(black, 0.2);
     }
-    headerbar button:checked, .toolbar button:checked {
+    headerbar box.start > button:checked, headerbar box.end > button:checked,
+    .toolbar button:checked {
+        background: alpha(black, 0.32);
+    }
+    /* The theme draws those as circles, on their icon. In the same shades,
+       instead of the theme's own, which are light in dark mode. */
+    headerbar windowcontrols button > image {
+        background: alpha(black, 0.12);
+    }
+    headerbar windowcontrols button:hover > image {
+        background: alpha(black, 0.2);
+    }
+    headerbar windowcontrols button:active > image {
         background: alpha(black, 0.32);
     }
     .toolbar { padding: 6px; }
@@ -52,14 +68,23 @@ const CSS: &str = "
     }
     .halves > separator {
         min-height: 7px;
-        background-color: mix(@theme_bg_color, @theme_fg_color, 0.5);
+        /* Not only the colour: themes like Yaru draw an image over it. */
+        background: @gitkrab_orange;
     }
     .halves > separator:hover {
-        background-color: @theme_selected_bg_color;
+        background: mix(@gitkrab_orange, black, 0.25);
     }
     .status { padding: 3px 8px; }
     .status.problem { background: #c30000; color: white; }
     .not-found { color: #e03030; }
+    .text-size-indicator {
+        background: alpha(black, 0.7);
+        color: white;
+        font-size: 1.5em;
+        font-weight: bold;
+        padding: 10px 22px;
+        border-radius: 12px;
+    }
 ";
 
 struct Window {
@@ -69,6 +94,7 @@ struct Window {
     search: gtk::SearchEntry,
     status: gtk::Label,
     worker: Worker,
+    text_size: text_size::Indicator,
 }
 
 pub fn show_repo(app: &gtk::Application, repo: Repo) {
@@ -120,6 +146,11 @@ pub fn show_repo(app: &gtk::Application, repo: Repo) {
         }
     });
 
+    if let Some(percent) = settings::load_text_size() {
+        text_size::set(percent);
+        list.resize_columns(text_size::NORMAL);
+    }
+
     let search = gtk::SearchEntry::builder()
         .placeholder_text("Search message, author, ref or ID")
         .width_chars(32)
@@ -137,7 +168,7 @@ pub fn show_repo(app: &gtk::Application, repo: Repo) {
     let panes = gtk::Paned::builder()
         .orientation(gtk::Orientation::Vertical)
         .wide_handle(true)
-        .css_classes(["halves"])
+        .css_classes(["halves", text_size::CSS_CLASS])
         .start_child(&list.widget)
         .end_child(&details.widget)
         .shrink_start_child(false)
@@ -167,14 +198,18 @@ pub fn show_repo(app: &gtk::Application, repo: Repo) {
     } else {
         window.set_titlebar(Some(&header_bar(&tools)));
     }
-    content.append(&panes);
+    let text_size = text_size::Indicator::new();
+    let overlay = gtk::Overlay::builder().child(&panes).build();
+    overlay.add_overlay(text_size.widget());
+    content.append(&overlay);
     content.append(&status);
 
     theme::follow_in_title_bar(window.upcast_ref());
 
-    let this = Rc::new(Window { window, list, details, search, status, worker });
+    let this = Rc::new(Window { window, list, details, search, status, worker, text_size });
     this.connect_search(&previous, &next);
     this.connect_keys();
+    this.connect_wheel();
 
     // Runs on the main thread, but only while there is an update to handle;
     // at every `await` GTK can go on with its own work.
@@ -230,6 +265,46 @@ impl Window {
         self.search.connect_stop_search(move |_| this.list.grab_focus());
     }
 
+    fn change_text_size(&self, change: Change) {
+        let old = text_size::percent();
+        let new = text_size::changed(old, change);
+        // Also at the smallest or largest size, to show why nothing changes.
+        if new == old {
+            self.text_size.show();
+            return;
+        }
+        text_size::set(new);
+        self.list.resize_columns(old);
+        self.text_size.show();
+        if let Err(error) = settings::save_text_size(new) {
+            eprintln!("gitkrab: cannot save the settings: {error:#}");
+        }
+    }
+
+    /// Ctrl and the mouse wheel, as in a browser.
+    fn connect_wheel(self: &Rc<Self>) {
+        let wheel = gtk::EventControllerScroll::new(gtk::EventControllerScrollFlags::VERTICAL);
+        // Before the list or the diff scrolls.
+        wheel.set_propagation_phase(gtk::PropagationPhase::Capture);
+        // A touchpad scrolls in small steps: these add up to whole ones.
+        let turned = std::cell::Cell::new(0.0);
+        let this = self.clone();
+        wheel.connect_scroll(move |wheel, _, dy| {
+            if !wheel.current_event_state().contains(gdk::ModifierType::CONTROL_MASK) {
+                turned.set(0.0);
+                return glib::Propagation::Proceed;
+            }
+            turned.set(turned.get() + dy);
+            while turned.get().abs() >= 1.0 {
+                let up = turned.get() < 0.0;
+                this.change_text_size(if up { Change::Larger } else { Change::Smaller });
+                turned.set(turned.get() + if up { 1.0 } else { -1.0 });
+            }
+            glib::Propagation::Stop
+        });
+        self.window.add_controller(wheel);
+    }
+
     fn connect_keys(self: &Rc<Self>) {
         let keys = gtk::EventControllerKey::new();
         // Before the focused widget gets the key.
@@ -254,6 +329,14 @@ impl Window {
                     this.search.grab_focus();
                 }
                 gdk::Key::q | gdk::Key::w if control => this.window.close(),
+                // Plus is Shift+= on many keyboards, so = works too.
+                gdk::Key::plus | gdk::Key::equal | gdk::Key::KP_Add if control => {
+                    this.change_text_size(Change::Larger);
+                }
+                gdk::Key::minus | gdk::Key::KP_Subtract if control => {
+                    this.change_text_size(Change::Smaller);
+                }
+                gdk::Key::_0 | gdk::Key::KP_0 if control => this.change_text_size(Change::Normal),
                 _ => return glib::Propagation::Proceed,
             }
             glib::Propagation::Stop
