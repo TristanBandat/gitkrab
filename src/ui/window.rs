@@ -68,10 +68,10 @@ const CSS: &str = "
     }
     .halves > separator {
         min-height: 7px;
-        background-color: mix(@theme_bg_color, @theme_fg_color, 0.5);
+        background-color: @gitkrab_orange;
     }
     .halves > separator:hover {
-        background-color: @theme_selected_bg_color;
+        background-color: mix(@gitkrab_orange, black, 0.25);
     }
     .status { padding: 3px 8px; }
     .status.problem { background: #c30000; color: white; }
