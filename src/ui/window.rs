@@ -44,6 +44,17 @@ const CSS: &str = "
     .toolbar button:checked {
         background: alpha(black, 0.32);
     }
+    /* The theme draws those as circles, on their icon. In the same shades,
+       instead of the theme's own, which are light in dark mode. */
+    headerbar windowcontrols button > image {
+        background: alpha(black, 0.12);
+    }
+    headerbar windowcontrols button:hover > image {
+        background: alpha(black, 0.2);
+    }
+    headerbar windowcontrols button:active > image {
+        background: alpha(black, 0.32);
+    }
     .toolbar { padding: 6px; }
 
     .commits > listview > row > cell { padding: 0 6px; }
