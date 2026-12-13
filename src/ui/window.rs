@@ -31,13 +31,17 @@ const CSS: &str = "
     headerbar button, headerbar .title, .toolbar button {
         color: white;
     }
-    headerbar button, .toolbar button {
+    /* Only our own buttons: those to minimize, maximize and close the window
+       are deeper down, in windowcontrols, and the theme draws them itself. */
+    headerbar box.start > button, headerbar box.end > button, .toolbar button {
         background: alpha(black, 0.12);
     }
-    headerbar button:hover, .toolbar button:hover {
+    headerbar box.start > button:hover, headerbar box.end > button:hover,
+    .toolbar button:hover {
         background: alpha(black, 0.2);
     }
-    headerbar button:checked, .toolbar button:checked {
+    headerbar box.start > button:checked, headerbar box.end > button:checked,
+    .toolbar button:checked {
         background: alpha(black, 0.32);
     }
     .toolbar { padding: 6px; }
