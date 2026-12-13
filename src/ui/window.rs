@@ -61,6 +61,14 @@ const CSS: &str = "
     .status { padding: 3px 8px; }
     .status.problem { background: #c30000; color: white; }
     .not-found { color: #e03030; }
+    .text-size-indicator {
+        background: alpha(black, 0.7);
+        color: white;
+        font-size: 1.5em;
+        font-weight: bold;
+        padding: 10px 22px;
+        border-radius: 12px;
+    }
 ";
 
 struct Window {
@@ -70,6 +78,7 @@ struct Window {
     search: gtk::SearchEntry,
     status: gtk::Label,
     worker: Worker,
+    text_size: text_size::Indicator,
 }
 
 pub fn show_repo(app: &gtk::Application, repo: Repo) {
@@ -173,12 +182,15 @@ pub fn show_repo(app: &gtk::Application, repo: Repo) {
     } else {
         window.set_titlebar(Some(&header_bar(&tools)));
     }
-    content.append(&panes);
+    let text_size = text_size::Indicator::new();
+    let overlay = gtk::Overlay::builder().child(&panes).build();
+    overlay.add_overlay(text_size.widget());
+    content.append(&overlay);
     content.append(&status);
 
     theme::follow_in_title_bar(window.upcast_ref());
 
-    let this = Rc::new(Window { window, list, details, search, status, worker });
+    let this = Rc::new(Window { window, list, details, search, status, worker, text_size });
     this.connect_search(&previous, &next);
     this.connect_keys();
     this.connect_wheel();
@@ -240,11 +252,14 @@ impl Window {
     fn change_text_size(&self, change: Change) {
         let old = text_size::percent();
         let new = text_size::changed(old, change);
+        // Also at the smallest or largest size, to show why nothing changes.
         if new == old {
+            self.text_size.show();
             return;
         }
         text_size::set(new);
         self.list.resize_columns(old);
+        self.text_size.show();
         if let Err(error) = settings::save_text_size(new) {
             eprintln!("gitkrab: cannot save the settings: {error:#}");
         }
