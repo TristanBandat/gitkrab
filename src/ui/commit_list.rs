@@ -11,6 +11,7 @@ use gtk::{gio, glib, pango};
 use crate::git::DiffTarget;
 use crate::snapshot::{Row, RowKind, Snapshot, adds_commits, difference};
 use crate::ui::graph_cell::GraphCell;
+use crate::ui::text_size;
 
 /// Rows that are visible without scrolling in a window of normal size.
 const NEAR_TOP: usize = 8;
@@ -36,6 +37,8 @@ pub enum Direction {
 pub struct CommitList {
     pub widget: gtk::ScrolledWindow,
     view: gtk::ColumnView,
+    /// The commit column, then the fixed ones.
+    columns: [gtk::ColumnViewColumn; 3],
     store: gio::ListStore,
     selection: gtk::SingleSelection,
     snapshot: RefCell<Arc<Snapshot>>,
@@ -65,10 +68,11 @@ impl CommitList {
             .build();
         let commit_column = graph_column();
         view.append_column(&commit_column);
-        view.append_column(&text_column("Author", AUTHOR_WIDTH, |row| match &row.kind {
+        let author_column = text_column("Author", AUTHOR_WIDTH, |row| match &row.kind {
             RowKind::Commit(commit) => commit.author.clone(),
             _ => String::new(),
-        }));
+        });
+        view.append_column(&author_column);
         let date_column = text_column("Date", DATE_WIDTH, |row| match &row.kind {
             RowKind::Commit(commit) => commit.date.clone(),
             _ => String::new(),
@@ -78,11 +82,13 @@ impl CommitList {
         date_column.set_expand(true);
         view.append_column(&date_column);
         let widget = gtk::ScrolledWindow::builder().child(&view).vexpand(true).build();
-        resize_with_window(&commit_column, &widget.hadjustment());
+        let columns = [commit_column, author_column, date_column];
+        resize_with_window(&columns, &widget.hadjustment());
 
         let list = Rc::new(CommitList {
             widget,
             view,
+            columns,
             store,
             selection,
             snapshot: RefCell::default(),
@@ -109,6 +115,25 @@ impl CommitList {
             list.remember_anchor();
         });
         list
+    }
+
+    /// Makes the author and date columns wider or narrower with the text, by
+    /// as much as the text size changed since `old_percent`. The commit
+    /// column makes room for them.
+    pub fn resize_columns(&self, old_percent: i32) {
+        let ratio = f64::from(text_size::percent()) / f64::from(old_percent);
+        let [commit, others @ ..] = &self.columns;
+        let mut grown = 0;
+        for column in others {
+            let width = column.fixed_width();
+            let new_width = (f64::from(width) * ratio).round() as i32;
+            column.set_fixed_width(new_width);
+            grown += new_width - width;
+        }
+        // Before the window is shown, `resize_with_window` does this.
+        if commit.fixed_width() > 0 {
+            commit.set_fixed_width((commit.fixed_width() - grown).max(MIN_COMMIT_WIDTH));
+        }
     }
 
     pub fn grab_focus(&self) {
@@ -341,13 +366,14 @@ fn graph_column() -> gtk::ColumnViewColumn {
 
 /// Makes the commit column take up all changes of the window's width.
 /// `visible` is the list's horizontal adjustment; its page is the visible part.
-fn resize_with_window(column: &gtk::ColumnViewColumn, visible: &gtk::Adjustment) {
-    let column = column.clone();
+/// `columns` starts with the commit column.
+fn resize_with_window(columns: &[gtk::ColumnViewColumn; 3], visible: &gtk::Adjustment) {
+    let [column, others @ ..] = columns.clone();
     let old_width = Cell::new(0);
     visible.connect_page_size_notify(move |visible| {
         let width = visible.page_size() as i32;
         let commit_width = match old_width.replace(width) {
-            0 => width - AUTHOR_WIDTH - DATE_WIDTH,
+            0 => width - others.iter().map(|other| other.fixed_width()).sum::<i32>(),
             old => column.fixed_width() + width - old,
         };
         // GTK is in the middle of its layout here, so change it afterwards.

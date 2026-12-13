@@ -13,6 +13,7 @@ own window.
 | Enter, F3 / Shift+F3 | Next / previous match |
 | Escape | From the search field back to the list |
 | F5 | Read everything again (should not be necessary) |
+| Ctrl+Plus, Ctrl+Minus, Ctrl+0 | Larger / smaller / normal text in the commit list and the diff; Ctrl and the mouse wheel work too |
 | Ctrl+Q, Ctrl+W | Close |
 
 ## Uncommitted changes
@@ -37,8 +38,9 @@ At first gitkrab looks the way the system is set. The moon button next to the
 copy button switches between light and dark. From then on, your choice applies
 regardless of the system setting.
 
-Both buttons are remembered in `~/.config/gitkrab/settings.ini`, or
-`%LOCALAPPDATA%\gitkrab\settings.ini` on Windows. To follow the system again,
+Both buttons and the text size are remembered in
+`~/.config/gitkrab/settings.ini`, or `%LOCALAPPDATA%\gitkrab\settings.ini` on
+Windows. To follow the system again,
 delete the `dark-mode` line there.
 
 ## Good to know
