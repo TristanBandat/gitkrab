@@ -1,5 +1,7 @@
 //! Light or dark: as the system says, or as chosen with the button.
 
+use std::path::PathBuf;
+
 use gtk::glib;
 use gtk::prelude::*;
 
@@ -12,6 +14,12 @@ const DARK: i32 = 2;
 /// Whether the interface is dark at the moment.
 pub fn is_dark() -> bool {
     let Some(settings) = gtk::Settings::default() else { return false };
+    // With a pair of themes, the name decides; see `set_dark`.
+    if let Some(name) = settings.gtk_theme_name()
+        && let Some(pair) = installed_pair(&name)
+    {
+        return name == pair.dark;
+    }
     settings.is_gtk_application_prefer_dark_theme()
         || settings.gtk_theme_name().is_some_and(|name| name.ends_with("-dark"))
         || color_scheme(&settings) == Some(DARK)
@@ -20,6 +28,16 @@ pub fn is_dark() -> bool {
 /// Overrides the system's choice until the program ends.
 pub fn set_dark(dark: bool) {
     let Some(settings) = gtk::Settings::default() else { return };
+    // Themes like Ubuntu's Yaru come as a light and a dark theme. Switching
+    // the colour scheme makes GTK 4.22 reload such a theme without its
+    // built-in files, which leaves the window without any style (#41).
+    // Switching between the two themes, as Ubuntu's settings do, works.
+    if let Some(name) = settings.gtk_theme_name()
+        && let Some(pair) = installed_pair(&name)
+    {
+        settings.set_gtk_theme_name(Some(if dark { &pair.dark } else { &pair.light }));
+        return;
+    }
     let value = settings.find_property(COLOR_SCHEME).and_then(|spec| {
         glib::EnumClass::with_type(spec.value_type())?.to_value(if dark { DARK } else { LIGHT })
     });
@@ -28,6 +46,34 @@ pub fn set_dark(dark: bool) {
         // Newer versions warn about this older setting, so only for older ones.
         None => settings.set_gtk_application_prefer_dark_theme(dark),
     }
+}
+
+/// A theme installed in a light and a dark version, such as `Yaru-olive`
+/// and `Yaru-olive-dark`.
+#[derive(Debug, PartialEq, Eq)]
+struct Pair {
+    light: String,
+    dark: String,
+}
+
+/// The pair that `name` belongs to, if both are installed.
+fn installed_pair(name: &str) -> Option<Pair> {
+    pair_in(name, &theme_dirs())
+}
+
+fn pair_in(name: &str, dirs: &[PathBuf]) -> Option<Pair> {
+    let light = name.strip_suffix("-dark").unwrap_or(name).to_string();
+    let pair = Pair { dark: format!("{light}-dark"), light };
+    let installed =
+        |theme: &str| dirs.iter().any(|dir| dir.join(theme).join("gtk-4.0/gtk.css").is_file());
+    (installed(&pair.light) && installed(&pair.dark)).then_some(pair)
+}
+
+/// Where GTK looks for themes.
+fn theme_dirs() -> Vec<PathBuf> {
+    let mut dirs = vec![glib::user_data_dir().join("themes"), glib::home_dir().join(".themes")];
+    dirs.extend(glib::system_data_dirs().iter().map(|dir: &PathBuf| dir.join("themes")));
+    dirs
 }
 
 fn color_scheme(settings: &gtk::Settings) -> Option<i32> {
@@ -125,4 +171,34 @@ fn set_title_bar(window: &gtk::Window, dark: bool) -> bool {
         );
     }
     true
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::path::Path;
+
+    fn install(dir: &Path, theme: &str) {
+        let path = dir.join(theme).join("gtk-4.0");
+        std::fs::create_dir_all(&path).unwrap();
+        std::fs::write(path.join("gtk.css"), "").unwrap();
+    }
+
+    #[test]
+    fn finds_light_and_dark_themes() {
+        let (user, system) = (tempfile::TempDir::new().unwrap(), tempfile::TempDir::new().unwrap());
+        let dirs = [user.path().to_path_buf(), system.path().to_path_buf()];
+        install(system.path(), "Yaru-olive");
+        install(system.path(), "Yaru-olive-dark");
+        let pair = Pair { light: "Yaru-olive".into(), dark: "Yaru-olive-dark".into() };
+        assert_eq!(pair_in("Yaru-olive", &dirs), Some(pair));
+        assert_eq!(pair_in("Yaru-olive-dark", &dirs).unwrap().light, "Yaru-olive");
+
+        install(user.path(), "Mine");
+        assert_eq!(pair_in("Mine", &dirs), None, "only a light version");
+        install(system.path(), "Mine-dark");
+        assert!(pair_in("Mine-dark", &dirs).is_some(), "in different folders");
+        // Built into GTK, so not in any folder; switching its colour scheme works.
+        assert_eq!(pair_in("Adwaita", &dirs), None);
+    }
 }
