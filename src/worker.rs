@@ -181,8 +181,8 @@ impl State {
             self.rescan = false;
         }
 
-        let key = (self.repo.refs()?, self.repo.shallow_boundary());
-        let changes = self.repo.local_changes()?;
+        let (head, changes) = self.repo.local_state()?;
+        let key = (self.repo.refs_with_head(head)?, self.repo.shallow_boundary());
         let history_changed = self.key.as_ref() != Some(&key);
         if history_changed {
             self.commits = self.repo.commits()?.into_iter().map(Arc::new).collect();
