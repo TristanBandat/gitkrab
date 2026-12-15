@@ -225,7 +225,7 @@ pub fn show_repo(app: &gtk::Application, repo: Repo) {
     content.append(&overlay);
     content.append(&status);
 
-    theme::follow_in_title_bar(window.upcast_ref());
+    theme::follow_in_title_bars();
 
     let this = Rc::new(Window { window, list, details, search, status, worker, text_size });
     this.connect_search(&previous, &next);
@@ -426,14 +426,10 @@ fn color_button(root: PathBuf) -> gtk::MenuButton {
 
     let root = Rc::new(root);
     let choose = {
-        let (root, button) = (root.clone(), button.downgrade());
+        let root = root.clone();
         move |color: Color| {
             accent::set(color);
-            if let Some(button) = button.upgrade()
-                && let Some(window) = button.root().and_downcast::<gtk::Window>()
-            {
-                theme::refresh_title_bar(&window);
-            }
+            theme::refresh_title_bars();
             if let Err(error) = settings::save_color(&root, &color.hex()) {
                 eprintln!("gitkrab: cannot save the settings: {error:#}");
             }
@@ -558,7 +554,7 @@ pub fn show_chooser(app: &gtk::Application, problem: &str) {
         .default_width(450)
         .child(&content)
         .build();
-    theme::follow_in_title_bar(window.upcast_ref());
+    theme::follow_in_title_bars();
 
     let (app, parent) = (app.clone(), window.clone());
     button.connect_clicked(move |_| {
