@@ -131,11 +131,13 @@ fn follow_in_title_bar(window: &gtk::Window) {
     let applied: Rc<Applied> = Rc::new(Cell::new(None));
     let for_realize = applied.clone();
     window.connect_realize(move |window| {
+        fill_frame(window);
         // A new window starts light.
         for_realize.set(None);
         update_title_bar(window, &for_realize);
     });
     if window.is_realized() {
+        fill_frame(window);
         update_title_bar(window, &applied);
     }
     let Some(settings) = gtk::Settings::default() else { return };
@@ -156,6 +158,15 @@ fn follow_in_title_bar(window: &gtk::Window) {
 /// What a title bar was last set to: light or dark, and its color.
 #[cfg(windows)]
 type Applied = std::cell::Cell<Option<(bool, accent::Color)>>;
+
+/// GTK's color dialog centers itself in its window, so it keeps its size
+/// when Windows' own frame is made larger, and the rest of the window stays
+/// unpainted and see-through (#62).
+#[cfg(windows)]
+fn fill_frame(window: &gtk::Window) {
+    window.set_halign(gtk::Align::Fill);
+    window.set_valign(gtk::Align::Fill);
+}
 
 #[cfg(windows)]
 fn update_title_bar(window: &gtk::Window, applied: &Applied) {
