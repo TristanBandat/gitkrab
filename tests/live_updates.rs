@@ -352,3 +352,35 @@ fn diffs_of_commits_and_local_changes() {
     assert!(repo.diff(&DiffTarget::Staged).unwrap().contains("+staged"));
     assert!(repo.diff(&DiffTarget::Unstaged).unwrap().contains("+unstaged"));
 }
+
+#[test]
+fn finds_the_repository_from_anywhere() {
+    let temp = TempDir::new().unwrap();
+    let top = temp.path().canonicalize().unwrap();
+    let work = top.join("work");
+    git(&top, &["init", "-b", "main", "work"]);
+    commit(&work, "sub/a.txt", "first");
+    git(&work, &["worktree", "add", "-b", "side", "../linked"]);
+    git(&top, &["clone", "--bare", "work", "bare.git"]);
+    let git_dir = work.join(".git");
+
+    let found = |dir: &Path| {
+        let repo = Repo::discover(dir).unwrap();
+        (repo.root, repo.git_dir, repo.common_dir, repo.bare)
+    };
+    let in_work = (work.clone(), git_dir.clone(), git_dir.clone(), false);
+    assert_eq!(found(&work), in_work);
+    assert_eq!(found(&work.join("sub")), in_work, "from a subdirectory");
+    assert_eq!(
+        found(&git_dir),
+        (git_dir.clone(), git_dir.clone(), git_dir.clone(), true),
+        "from inside .git, where there is no working tree"
+    );
+    let bare = top.join("bare.git");
+    assert_eq!(found(&bare), (bare.clone(), bare.clone(), bare.clone(), true));
+    let linked = git_dir.join("worktrees/linked");
+    assert_eq!(found(&top.join("linked")), (top.join("linked"), linked, git_dir, false));
+
+    let error = Repo::discover(&top).unwrap_err().to_string();
+    assert!(error.contains("not a git repository"), "{error}");
+}
