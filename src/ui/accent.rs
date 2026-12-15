@@ -86,7 +86,7 @@ pub fn set(color: Color) {
     reload();
 }
 
-/// The icons on the header are dark in dark mode.
+/// The title and the icons on the header are dark in dark mode.
 pub fn set_dark(dark: bool) {
     DARK.set(dark);
     reload();
@@ -111,20 +111,21 @@ fn css(color: Color, dark: bool) -> String {
     format!(
         "@define-color gitkrab_accent {};\n\
          @define-color gitkrab_accent_text {};\n\
-         @define-color gitkrab_icon {};\n\
+         @define-color gitkrab_header_fg {};\n\
          @define-color accent_bg_color @gitkrab_accent;\n\
          @define-color accent_fg_color @gitkrab_accent_text;\n\
          @define-color accent_color {};\n\
          @define-color theme_selected_bg_color @gitkrab_accent;\n",
         color.hex(),
         color.text().hex(),
-        icon(color, dark),
+        header_fg(color, dark),
         color.darker().hex(),
     )
 }
 
-/// The icons on the header: dark in dark mode, otherwise like the text.
-fn icon(color: Color, dark: bool) -> String {
+/// The title and the icons on the header: dark in dark mode, otherwise white
+/// or black to stand out from the color.
+fn header_fg(color: Color, dark: bool) -> String {
     if dark { "alpha(black, 0.8)".to_string() } else { color.text().hex() }
 }
 
@@ -150,10 +151,10 @@ mod tests {
     }
 
     #[test]
-    fn dark_icons_in_dark_mode() {
-        assert_eq!(icon(DEFAULT, false), "#ffffff");
-        assert_eq!(icon(DEFAULT, true), "alpha(black, 0.8)");
-        assert!(css(DEFAULT, true).contains("@define-color gitkrab_icon alpha(black, 0.8);"));
+    fn dark_header_in_dark_mode() {
+        assert_eq!(header_fg(DEFAULT, false), "#ffffff");
+        assert_eq!(header_fg(DEFAULT, true), "alpha(black, 0.8)");
+        assert!(css(DEFAULT, true).contains("@define-color gitkrab_header_fg alpha(black, 0.8);"));
     }
 
     #[test]
