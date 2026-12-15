@@ -50,6 +50,16 @@ preview it:
 
     uvx zensical serve
 
+The screenshots show a demo repository that `tools/webshop.sh` creates. To
+take new ones, open it with the times in UTC and the text one step smaller:
+
+    tools/webshop.sh /tmp/webshop
+    TZ=UTC cargo run -- /tmp/webshop
+
+Press Ctrl+Minus once (90%), select "Respect the number of items in the
+total", and capture the window at its default size, 1200×850, once in light and
+once in dark mode, as `docs/screenshot.png` and `docs/screenshot-dark.png`.
+
 ## License
 
 [MIT](LICENSE). The Windows packages contain other libraries; their licenses are
