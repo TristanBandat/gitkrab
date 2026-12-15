@@ -5,7 +5,7 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use gtk::prelude::*;
-use gtk::{gdk, glib};
+use gtk::{gdk, gio, glib};
 
 use crate::git::{DiffTarget, Repo};
 use crate::snapshot::{Row, RowKind, Snapshot};
@@ -479,6 +479,19 @@ fn color_button(root: PathBuf) -> gtk::MenuButton {
         if let Some(popover) = for_dialog.upgrade() {
             popover.popdown();
         }
+        // GLib would end the whole program if GTK's dialog can't find its
+        // settings (#62).
+        if !has_schema(COLOR_CHOOSER_SCHEMA) {
+            let alert = gtk::AlertDialog::builder()
+                .message("Cannot open the color dialog")
+                .detail(format!(
+                    "GTK's settings schema {COLOR_CHOOSER_SCHEMA} is not installed. \
+                     The ten colors in the menu still work."
+                ))
+                .build();
+            alert.show(parent.as_ref());
+            return;
+        }
         let choose = choose.clone();
         glib::spawn_future_local(async move {
             let dialog = gtk::ColorDialog::builder().title("Color").with_alpha(false).build();
@@ -490,6 +503,13 @@ fn color_button(root: PathBuf) -> gtk::MenuButton {
         });
     });
     button
+}
+
+/// What GTK's color dialog reads its custom colors from.
+const COLOR_CHOOSER_SCHEMA: &str = "org.gtk.gtk4.Settings.ColorChooser";
+
+fn has_schema(id: &str) -> bool {
+    gio::SettingsSchemaSource::default().is_some_and(|source| source.lookup(id, true).is_some())
 }
 
 fn copy_commit_id(widget: &impl IsA<gtk::Widget>, target: &DiffTarget) {
