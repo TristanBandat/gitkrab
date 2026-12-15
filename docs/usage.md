@@ -36,7 +36,8 @@ button at the top left switches this off and on.
 
 At first gitkrab looks the way the system is set. The moon button next to the
 copy button switches between light and dark. From then on, your choice applies
-regardless of the system setting.
+regardless of the system setting. In dark mode the title and the icons on the
+header turn dark too.
 
 Some themes come in a light and a dark version, such as Ubuntu's `Yaru-olive`
 and `Yaru-olive-dark`. With those, the button switches between the two, as the
@@ -47,7 +48,8 @@ system settings do.
 With several gitkrab windows open, a color for each repository tells them apart.
 The palette button next to the moon offers ten colors, and "Other Color…" any
 other. The header, the selection and the divider take that color, and on
-Windows the title bar too. The text on the header turns black on light colors.
+Windows the title bar too. In light mode the title and the icons on the header
+are white, or black on light colors such as yellow; in dark mode they are dark.
 Each repository keeps its own color; the others stay orange.
 
 ## Text size
