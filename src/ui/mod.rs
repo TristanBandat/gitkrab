@@ -1,5 +1,6 @@
 //! The GTK user interface.
 
+mod accent;
 mod commit_list;
 mod details;
 mod graph_cell;

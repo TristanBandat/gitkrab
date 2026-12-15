@@ -5,6 +5,8 @@ use std::path::PathBuf;
 use gtk::glib;
 use gtk::prelude::*;
 
+use crate::ui::accent;
+
 /// Since GTK 4.20 the system's choice comes in here. The program is built
 /// against older versions too, so it is looked up by name.
 const COLOR_SCHEME: &str = "gtk-interface-color-scheme";
@@ -81,9 +83,9 @@ fn color_scheme(settings: &gtk::Settings) -> Option<i32> {
     settings.property_value(COLOR_SCHEME).transform::<i32>().ok()?.get().ok()
 }
 
-/// Windows draws the title bar itself. This makes it orange like the header
-/// on other systems, and dark when the window is dark, now and whenever GTK
-/// switches between light and dark.
+/// Windows draws the title bar itself. This gives it the color of the header
+/// on other systems, and makes it dark when the window is dark, now and
+/// whenever GTK switches between light and dark.
 #[cfg(windows)]
 pub fn follow_in_title_bar(window: &gtk::Window) {
     use std::cell::Cell;
@@ -91,7 +93,7 @@ pub fn follow_in_title_bar(window: &gtk::Window) {
 
     // What the title bar was last set to: Windows is only called when that
     // changes, since every call makes it redraw the window frame.
-    let applied = Rc::new(Cell::new(None));
+    let applied: Rc<Applied> = Rc::new(Cell::new(None));
     let for_realize = applied.clone();
     window.connect_realize(move |window| {
         // A new window starts light.
@@ -113,21 +115,41 @@ pub fn follow_in_title_bar(window: &gtk::Window) {
     }
 }
 
+/// What a title bar was last set to: light or dark, and its color.
 #[cfg(windows)]
-fn update_title_bar(window: &gtk::Window, applied: &std::cell::Cell<Option<bool>>) {
-    let dark = is_dark();
-    if applied.get() != Some(dark) && set_title_bar(window, dark) {
-        applied.set(Some(dark));
+type Applied = std::cell::Cell<Option<(bool, accent::Color)>>;
+
+#[cfg(windows)]
+fn update_title_bar(window: &gtk::Window, applied: &Applied) {
+    let wanted = (is_dark(), accent::current());
+    if applied.get() != Some(wanted) && set_title_bar(window, wanted.0, wanted.1) {
+        applied.set(Some(wanted));
     }
+}
+
+/// After the color was changed. GTK redraws the rest of the window by itself.
+#[cfg(windows)]
+pub fn refresh_title_bar(window: &gtk::Window) {
+    set_title_bar(window, is_dark(), accent::current());
 }
 
 /// Other systems leave the title bar to GTK, which follows the theme.
 #[cfg(not(windows))]
 pub fn follow_in_title_bar(_window: &gtk::Window) {}
 
+#[cfg(not(windows))]
+pub fn refresh_title_bar(_window: &gtk::Window) {}
+
+/// Windows wants colors as 0x00BBGGRR.
+#[cfg_attr(not(windows), allow(dead_code))]
+fn colorref(color: accent::Color) -> u32 {
+    let accent::Color(r, g, b) = color;
+    u32::from(b) << 16 | u32::from(g) << 8 | u32::from(r)
+}
+
 #[cfg(windows)]
 /// Returns false if the window has no title bar yet.
-fn set_title_bar(window: &gtk::Window, dark: bool) -> bool {
+fn set_title_bar(window: &gtk::Window, dark: bool, color: accent::Color) -> bool {
     use windows_sys::Win32::Graphics::Dwm::{
         DWMWA_CAPTION_COLOR, DWMWA_TEXT_COLOR, DWMWA_USE_IMMERSIVE_DARK_MODE, DwmSetWindowAttribute,
     };
@@ -139,12 +161,12 @@ fn set_title_bar(window: &gtk::Window, dark: bool) -> bool {
         return false;
     };
     let window = surface.handle().0;
-    // Each attribute is a 32-bit number; colours are written 0x00BBGGRR.
-    // Windows 10 ignores the colours and keeps its own.
+    // Each attribute is a 32-bit number. Windows 10 ignores the colours and
+    // keeps its own.
     for (attribute, value) in [
         (DWMWA_USE_IMMERSIVE_DARK_MODE, u32::from(dark)),
-        (DWMWA_CAPTION_COLOR, 0x00_00_4c_f7), // #f74c00, as in the CSS
-        (DWMWA_TEXT_COLOR, 0x00_ff_ff_ff),
+        (DWMWA_CAPTION_COLOR, colorref(color)),
+        (DWMWA_TEXT_COLOR, colorref(color.text())),
     ] {
         // SAFETY: the handle belongs to a live window, and the value's address
         // and size are passed.
@@ -157,7 +179,7 @@ fn set_title_bar(window: &gtk::Window, dark: bool) -> bool {
             );
         }
     }
-    // The orange crab can't be seen on the orange title bar, so leave it out
+    // The orange crab can't be seen on an orange title bar, so leave it out
     // there. The taskbar and Alt+Tab still show it, and clicking where it was
     // still opens the window menu.
     let options = WTA_OPTIONS { dwFlags: WTNCA_NODRAWICON, dwMask: WTNCA_NODRAWICON };
@@ -182,6 +204,12 @@ mod tests {
         let path = dir.join(theme).join("gtk-4.0");
         std::fs::create_dir_all(&path).unwrap();
         std::fs::write(path.join("gtk.css"), "").unwrap();
+    }
+
+    #[test]
+    fn colors_for_windows() {
+        assert_eq!(colorref(accent::DEFAULT), 0x00_00_4c_f7);
+        assert_eq!(colorref(accent::Color(0xff, 0xff, 0xff)), 0x00_ff_ff_ff);
     }
 
     #[test]
