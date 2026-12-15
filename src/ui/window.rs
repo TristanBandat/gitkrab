@@ -524,6 +524,8 @@ fn fit_color_dialogs() {
     for dialog in color_dialogs() {
         // It isn't modal, so it would outlive a closed main window.
         dialog.set_destroy_with_parent(true);
+        // Always as large as what it shows: nothing to gain from resizing.
+        dialog.set_resizable(false);
         dialog.set_halign(gtk::Align::Fill);
         dialog.set_valign(gtk::Align::Fill);
         let mut widgets = vec![dialog.clone().upcast::<gtk::Widget>()];
