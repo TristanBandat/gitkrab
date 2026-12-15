@@ -42,6 +42,14 @@ Some themes come in a light and a dark version, such as Ubuntu's `Yaru-olive`
 and `Yaru-olive-dark`. With those, the button switches between the two, as the
 system settings do.
 
+## A color for each repository
+
+With several gitkrab windows open, a color for each repository tells them apart.
+The palette button next to the moon offers ten colors, and "Other Color…" any
+other. The header, the selection and the divider take that color, and on
+Windows the title bar too. The text on the header turns black on light colors.
+Each repository keeps its own color; the others stay orange.
+
 ## Text size
 
 Ctrl+Plus and Ctrl+Minus make the text in the commit list and the diff larger
@@ -51,10 +59,11 @@ window. The graph and the columns grow with the text.
 
 ## Settings
 
-Both buttons and the text size are remembered in
+The buttons, the text size and the colors are remembered in
 `~/.config/gitkrab/settings.ini`, or `%LOCALAPPDATA%\gitkrab\settings.ini` on
 Windows. To follow the system's light or dark again, delete the `dark-mode`
-line there.
+line there. The colors are under `[colors]`, one line for each repository; to
+go back to orange, delete its line.
 
 ## Good to know
 

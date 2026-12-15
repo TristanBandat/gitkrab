@@ -25,7 +25,8 @@ repository.
 | Ctrl+Q | Close |
 
 Selecting a commit copies its ID; the buttons at the top left switch that and
-dark mode. Both and the text size are remembered. More in the
+dark mode, and give each repository its own color instead of the orange. All of
+them and the text size are remembered. More in the
 [usage guide](docs/usage.md).
 
 ## Documentation
@@ -33,8 +34,8 @@ dark mode. Both and the text size are remembered. More in the
 **Website: https://tristanbandat.github.io/gitkrab/**
 
 - [Installation](docs/install.md) on Linux and Windows
-- [Usage](docs/usage.md): keys, copying commit IDs, light and dark, text size,
-  limits
+- [Usage](docs/usage.md): keys, copying commit IDs, light and dark, colors,
+  text size, limits
 - [How it works](docs/how-it-works.md), and the Rust in it
 
 ## Development
