@@ -5,7 +5,7 @@ use std::io::IsTerminal;
 use std::path::PathBuf;
 
 use gitkrab::git::Repo;
-use gitkrab::ui;
+use gitkrab::{timing, ui};
 use gtk::prelude::*;
 use gtk::{gio, glib};
 
@@ -20,6 +20,7 @@ PATH is any directory in a git repository; the default is the current one.";
 const APP_ID: &str = "io.github.gitkrab";
 
 fn main() -> glib::ExitCode {
+    timing::start();
     let argument = std::env::args_os().nth(1);
     if argument.as_ref().is_some_and(|a| a == "--help" || a == "-h") {
         println!("{HELP}");
@@ -28,6 +29,7 @@ fn main() -> glib::ExitCode {
     // People are used to typing `gitk --all`, and that is what this shows.
     let path = argument.filter(|a| a != "--all").map_or_else(|| PathBuf::from("."), PathBuf::from);
     let repo = Repo::discover(&path);
+    timing::mark(|| "repository found".into());
     if let Err(error) = &repo
         && std::io::stderr().is_terminal()
     {
@@ -56,7 +58,10 @@ fn main() -> glib::ExitCode {
         .flags(gio::ApplicationFlags::NON_UNIQUE)
         .build();
     // GTK finds the icon under the application's ID, in the files above.
-    app.connect_startup(|_| gtk::Window::set_default_icon_name(APP_ID));
+    app.connect_startup(|_| {
+        timing::mark(|| "GTK started".into());
+        gtk::Window::set_default_icon_name(APP_ID);
+    });
     app.connect_activate(move |app| match &repo {
         Ok(repo) => ui::show_repo(app, repo.clone()),
         Err(error) => ui::show_chooser(app, &format!("{error:#}")),

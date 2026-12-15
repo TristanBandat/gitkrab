@@ -7,13 +7,13 @@ use gtk::prelude::*;
 use gtk::{gdk, glib};
 
 use crate::git::{DiffTarget, Repo};
-use crate::settings;
 use crate::snapshot::{Row, RowKind, Snapshot};
 use crate::ui::commit_list::{Cause, CommitList, Direction};
 use crate::ui::details::Details;
 use crate::ui::text_size::{self, Change};
 use crate::ui::theme;
 use crate::worker::{Update, Worker};
+use crate::{settings, timing};
 
 const CSS: &str = "
     /* Ferris's orange, as in the icon, instead of GTK's blue. */
@@ -221,10 +221,12 @@ pub fn show_repo(app: &gtk::Application, repo: Repo) {
     });
     this.list.grab_focus();
     this.window.present();
+    timing::mark(|| "window shown".into());
 }
 
 impl Window {
     fn apply(&self, update: Update) {
+        let rows = update.snapshot.rows.len();
         self.status.set_text(update.warning.as_deref().unwrap_or(&describe(&update.snapshot)));
         if update.warning.is_some() {
             self.status.add_css_class("problem");
@@ -232,6 +234,7 @@ impl Window {
             self.status.remove_css_class("problem");
         }
         self.list.update(update.snapshot);
+        timing::mark(|| format!("{rows} rows in the list"));
 
         // A commit never changes, but uncommitted changes do. If they were
         // just committed, keep showing them until something else is selected.
