@@ -497,8 +497,37 @@ fn color_button(root: PathBuf) -> gtk::MenuButton {
                 choose(Color::from_rgba(&rgba));
             }
         });
+        // GTK opens the dialog when the code above first runs, which is
+        // before this.
+        glib::idle_add_local_once(fit_color_dialogs);
     });
     button
+}
+
+/// GTK's color dialog puts its content in a scrolled area of at most 262
+/// pixels, so its editor needs scrolling, and centers it in its window.
+/// When the window is larger than the content, Windows then draws the
+/// content at the left but takes clicks for it in the middle (#62). Without
+/// scrolling, the window is always as large as what it shows, and grows when
+/// the editor opens; filling the window keeps clicks where things are drawn.
+fn fit_color_dialogs() {
+    for window in gtk::Window::list_toplevels() {
+        #[allow(deprecated)] // the dialog GtkColorDialog opens is this one
+        let Ok(dialog) = window.downcast::<gtk::ColorChooserDialog>() else { continue };
+        dialog.set_halign(gtk::Align::Fill);
+        dialog.set_valign(gtk::Align::Fill);
+        let mut widgets = vec![dialog.upcast::<gtk::Widget>()];
+        while let Some(widget) = widgets.pop() {
+            if let Some(scrolled) = widget.downcast_ref::<gtk::ScrolledWindow>() {
+                scrolled.set_policy(gtk::PolicyType::Never, gtk::PolicyType::Never);
+            }
+            let mut child = widget.first_child();
+            while let Some(next) = child {
+                child = next.next_sibling();
+                widgets.push(next);
+            }
+        }
+    }
 }
 
 /// What GTK's color dialog reads its custom colors from.
