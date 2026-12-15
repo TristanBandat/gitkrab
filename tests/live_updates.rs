@@ -364,9 +364,12 @@ fn finds_the_repository_from_anywhere() {
     git(&top, &["clone", "--bare", "work", "bare.git"]);
     let git_dir = work.join(".git");
 
+    // Git writes `C:/...` on Windows, and `canonicalize` `\\?\C:\...`: the
+    // same directories, compared in the same form.
+    let same = |path: PathBuf| path.canonicalize().unwrap();
     let found = |dir: &Path| {
         let repo = Repo::discover(dir).unwrap();
-        (repo.root, repo.git_dir, repo.common_dir, repo.bare)
+        (same(repo.root), same(repo.git_dir), same(repo.common_dir), repo.bare)
     };
     let in_work = (work.clone(), git_dir.clone(), git_dir.clone(), false);
     assert_eq!(found(&work), in_work);
@@ -378,7 +381,7 @@ fn finds_the_repository_from_anywhere() {
     );
     let bare = top.join("bare.git");
     assert_eq!(found(&bare), (bare.clone(), bare.clone(), bare.clone(), true));
-    let linked = git_dir.join("worktrees/linked");
+    let linked = git_dir.join("worktrees").join("linked");
     assert_eq!(found(&top.join("linked")), (top.join("linked"), linked, git_dir, false));
 
     let error = Repo::discover(&top).unwrap_err().to_string();
