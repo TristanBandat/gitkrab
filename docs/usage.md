@@ -37,7 +37,7 @@ button at the top left switches this off and on.
 At first gitkrab looks the way the system is set. The moon button next to the
 copy button switches between light and dark. From then on, your choice applies
 regardless of the system setting. In dark mode the title and the icons on the
-header turn dark too.
+header turn dark too, and the search field takes the header's color.
 
 Some themes come in a light and a dark version, such as Ubuntu's `Yaru-olive`
 and `Yaru-olive-dark`. With those, the button switches between the two, as the
