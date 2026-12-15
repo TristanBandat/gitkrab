@@ -98,23 +98,38 @@ pub struct Repo {
 impl Repo {
     /// Finds the repository that contains `path`.
     pub fn discover(path: &Path) -> Result<Repo> {
-        let rev_parse = |args: &[&str]| -> Result<String> {
-            let mut all = vec!["rev-parse", "--path-format=absolute"];
-            all.extend(args);
-            let out = run_git(path, &all)?;
-            Ok(out.trim_end_matches('\n').to_string())
+        // One git command, since each costs time at the start, on Windows a
+        // lot of it. Outside a working tree, such as in a bare repository or
+        // inside `.git`, the last question fails after the others were
+        // answered: that is why it comes last.
+        let args = [
+            "rev-parse",
+            "--path-format=absolute",
+            "--git-dir",
+            "--git-common-dir",
+            // Asking from inside `.git` gives "false" too, which is why the
+            // question is about the working tree and not about bareness.
+            "--is-inside-work-tree",
+            "--show-toplevel",
+        ];
+        let output = timed(&args, || command(path, &args).output()).context("cannot run git")?;
+        let out = String::from_utf8_lossy(&output.stdout);
+        let mut lines = out.lines();
+        let (Some(git_dir), Some(common_dir), Some(in_work_tree)) =
+            (lines.next(), lines.next(), lines.next())
+        else {
+            bail!("git rev-parse: {}", String::from_utf8_lossy(&output.stderr).trim());
         };
-        let git_dir = PathBuf::from(rev_parse(&["--git-dir"])?);
-        let common_dir = PathBuf::from(rev_parse(&["--git-common-dir"])?);
-        // Asking from inside `.git` gives "false" too, which is why the
-        // question is about the working tree and not about bareness.
-        let in_work_tree = rev_parse(&["--is-inside-work-tree"])? == "true";
-        let root = if in_work_tree {
-            PathBuf::from(rev_parse(&["--show-toplevel"])?)
-        } else {
-            git_dir.clone()
+        let in_work_tree = in_work_tree == "true";
+        let git_dir = PathBuf::from(git_dir);
+        let root = match lines.next() {
+            Some(top) if in_work_tree && output.status.success() => PathBuf::from(top),
+            _ if in_work_tree => {
+                bail!("git rev-parse: {}", String::from_utf8_lossy(&output.stderr).trim())
+            }
+            _ => git_dir.clone(),
         };
-        Ok(Repo { root, git_dir, common_dir, bare: !in_work_tree })
+        Ok(Repo { root, git_dir, common_dir: PathBuf::from(common_dir), bare: !in_work_tree })
     }
 
     /// The directory name to show in the window title.
