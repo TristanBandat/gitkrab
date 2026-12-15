@@ -232,6 +232,13 @@ pub fn show_repo(app: &gtk::Application, repo: Repo) {
     this.list.grab_focus();
     this.window.present();
     timing::mark(|| "window shown".into());
+    if timing::enabled() {
+        // Called when GTK starts drawing the first frame.
+        this.window.add_tick_callback(|_, _| {
+            timing::mark(|| "first frame".into());
+            glib::ControlFlow::Break
+        });
+    }
 }
 
 impl Window {

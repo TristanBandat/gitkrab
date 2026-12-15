@@ -57,6 +57,11 @@ fn main() -> glib::ExitCode {
         // Every start opens its own window, for its own repository.
         .flags(gio::ApplicationFlags::NON_UNIQUE)
         .build();
+    // Registering is where GLib looks for a D-Bus session bus, which Windows
+    // usually doesn't have; GTK itself starts after it.
+    app.connect_notify_local(Some("is-registered"), |_, _| {
+        timing::mark(|| "registered (D-Bus)".into());
+    });
     // GTK finds the icon under the application's ID, in the files above.
     app.connect_startup(|_| {
         timing::mark(|| "GTK started".into());
@@ -66,6 +71,7 @@ fn main() -> glib::ExitCode {
         Ok(repo) => ui::show_repo(app, repo.clone()),
         Err(error) => ui::show_chooser(app, &format!("{error:#}")),
     });
+    timing::mark(|| "starting GTK".into());
     // GTK doesn't need to see the arguments; they are handled above.
     app.run_with_args::<&str>(&[])
 }
