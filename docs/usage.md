@@ -73,5 +73,9 @@ line there.
 - A detached HEAD moving in *another* linked worktree is only noticed with the
   next change or F5. Branches in other worktrees update normally.
 - Diffs over 2 MB and lines over 2000 characters are cut off, with a note.
+- If it starts slowly, run it from a terminal with `GITKRAB_TIMING=1` set. It
+  then prints how long each step of the start took, and every git command.
+  On Windows, where it has no console, write it into a file: in `cmd`,
+  `set GITKRAB_TIMING=1`, then `gitkrab 2> timing.txt`.
 - Not included, unlike gitk: searching by path or changed text, the context
   menu, and gitk's settings.
