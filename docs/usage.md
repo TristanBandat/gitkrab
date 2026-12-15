@@ -84,7 +84,11 @@ go back to orange, delete its line.
 - Diffs over 2 MB and lines over 2000 characters are cut off, with a note.
 - If it starts slowly, run it from a terminal with `GITKRAB_TIMING=1` set. It
   then prints how long each step of the start took, and every git command.
-  On Windows, where it has no console, write it into a file: in `cmd`,
+  With `GITKRAB_TIMING=all`, GLib's and GTK's own messages appear in between,
+  which shows where GTK spends its time. On Windows, where it has no console,
+  write it into a file. In PowerShell:
+  `$env:GITKRAB_TIMING = "1"`, then
+  `Start-Process gitkrab -RedirectStandardError timing.txt`. In `cmd`:
   `set GITKRAB_TIMING=1`, then `gitkrab 2> timing.txt`.
 - Not included, unlike gitk: searching by path or changed text, the context
   menu, and gitk's settings.
