@@ -49,6 +49,26 @@ fn main() -> glib::ExitCode {
             unsafe { std::env::set_var(name, value) };
         }
     }
+    // The settings schemas and the icons come with the program, in "share"
+    // next to it. GLib looks for that folder in the wrong place when the path
+    // contains a folder named "lib" or "bin": it takes the folder above that
+    // one as the installation, as with Chocolatey's
+    // C:\ProgramData\chocolatey\lib\gitkrab\tools. Without the schemas,
+    // GTK's color dialog ends the program (#62). So it goes first in the
+    // folders GLib searches.
+    #[cfg(windows)]
+    if let Some(share) = std::env::current_exe()
+        .ok()
+        .and_then(|exe| Some(exe.parent()?.join("share")))
+        .filter(|share| share.is_dir())
+    {
+        let others = std::env::var_os("XDG_DATA_DIRS");
+        let dirs = std::iter::once(share).chain(others.iter().flat_map(std::env::split_paths));
+        if let Ok(value) = std::env::join_paths(dirs) {
+            // SAFETY: as above.
+            unsafe { std::env::set_var("XDG_DATA_DIRS", value) };
+        }
+    }
 
     // The icons, built into the program by build.rs.
     gio::resources_register_include!("gitkrab.gresource").expect("the built-in files are valid");
