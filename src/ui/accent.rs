@@ -102,9 +102,35 @@ fn reload() {
             }
             provider
         });
-        provider.load_from_string(&css(CURRENT.get(), DARK.get()));
+        let dark = DARK.get();
+        let mut css = css(CURRENT.get(), dark);
+        if dark {
+            css.push_str(DARK_SEARCH);
+        }
+        provider.load_from_string(&css);
     });
 }
+
+/// In dark mode the search field on the header takes the header's color,
+/// with dark text and icon, instead of the theme's dark grey.
+const DARK_SEARCH: &str = "
+    headerbar entry.search, .toolbar entry.search {
+        background: @gitkrab_accent;
+        color: @gitkrab_header_fg;
+        box-shadow: inset 0 0 0 1px alpha(black, 0.35);
+        outline: none;
+    }
+    headerbar entry.search:focus-within, .toolbar entry.search:focus-within {
+        box-shadow: inset 0 0 0 2px alpha(black, 0.6);
+    }
+    headerbar entry.search > image, .toolbar entry.search > image {
+        color: @gitkrab_header_fg;
+        opacity: 1;
+    }
+    headerbar entry.search > text > placeholder, .toolbar entry.search > text > placeholder {
+        color: alpha(black, 0.55);
+    }
+";
 
 /// Instead of GTK's blue.
 fn css(color: Color, dark: bool) -> String {
