@@ -8,6 +8,7 @@ pub mod graph;
 pub mod patch;
 pub mod settings;
 pub mod snapshot;
+pub mod timing;
 pub mod ui;
 pub mod watcher;
 pub mod worker;

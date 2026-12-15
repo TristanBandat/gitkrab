@@ -145,7 +145,8 @@ impl Repo {
     fn head(&self) -> Result<Head> {
         // Both commands exit with 1 and no output when there is no answer.
         let optional = |args: &[&str]| -> Result<Option<String>> {
-            let output = command(&self.root, args).output().context("cannot run git")?;
+            let output =
+                timed(args, || command(&self.root, args).output()).context("cannot run git")?;
             let text = String::from_utf8_lossy(&output.stdout).trim().to_string();
             Ok(if output.status.success() && !text.is_empty() { Some(text) } else { None })
         };
@@ -352,6 +353,22 @@ fn run_git(dir: &Path, args: &[&str]) -> Result<String> {
 /// Runs git and returns its output. Once there are more than `limit` bytes,
 /// git is stopped and `limit + 1` bytes are returned.
 fn run_git_bytes(dir: &Path, args: &[&str], limit: usize) -> Result<Vec<u8>> {
+    timed(args, || run_git_bytes_untimed(dir, args, limit))
+}
+
+/// Runs `run`, which runs git, and with `GITKRAB_TIMING` says how long it took.
+fn timed<T>(args: &[&str], run: impl FnOnce() -> T) -> T {
+    if !crate::timing::enabled() {
+        return run();
+    }
+    let started = std::time::Instant::now();
+    let result = run();
+    let took = started.elapsed().as_secs_f64() * 1000.0;
+    crate::timing::mark(|| format!("git {} took {took:.1} ms", args.join(" ")));
+    result
+}
+
+fn run_git_bytes_untimed(dir: &Path, args: &[&str], limit: usize) -> Result<Vec<u8>> {
     let mut child = command(dir, args)
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
