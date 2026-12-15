@@ -59,8 +59,11 @@ fn main() -> glib::ExitCode {
         .build();
     // Registering is where GLib looks for a D-Bus session bus, which Windows
     // usually doesn't have; GTK itself starts after it.
-    app.connect_notify_local(Some("is-registered"), |_, _| {
-        timing::mark(|| "registered (D-Bus)".into());
+    app.connect_notify_local(Some("is-registered"), |app, _| {
+        // It changes back when the program ends, which doesn't count.
+        if app.is_registered() {
+            timing::mark(|| "registered (D-Bus)".into());
+        }
     });
     // GTK finds the icon under the application's ID, in the files above.
     app.connect_startup(|_| {
