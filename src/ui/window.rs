@@ -25,14 +25,14 @@ const CSS: &str = "
         color: @gitkrab_accent_text;
         box-shadow: none;
     }
-    headerbar .title { color: @gitkrab_accent_text; }
-    /* Our own buttons, and the window's. Not those in the color menu, which
-       opens below the header but belongs to it. A menu button holds its
-       button one level deeper. */
+    /* The title, our own buttons and the window's. Not those in the color
+       menu, which opens below the header but belongs to it. A menu button
+       holds its button one level deeper. */
+    headerbar .title,
     headerbar box.start > button, headerbar box.start > menubutton > button,
     headerbar box.end > button, headerbar windowcontrols button,
     .toolbar > button, .toolbar > menubutton > button {
-        color: @gitkrab_icon;
+        color: @gitkrab_header_fg;
     }
     /* Only our own buttons: those to minimize, maximize and close the window
        are deeper down, in windowcontrols, and the theme draws them itself. */
