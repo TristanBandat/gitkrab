@@ -71,6 +71,7 @@ thread_local! {
     // GTK runs on one thread only. The CSS applies to every window, and each
     // process shows one repository.
     static CURRENT: Cell<Color> = const { Cell::new(DEFAULT) };
+    static DARK: Cell<bool> = const { Cell::new(false) };
     static PROVIDER: RefCell<Option<gtk::CssProvider>> = const { RefCell::new(None) };
 }
 
@@ -82,6 +83,16 @@ pub fn current() -> Color {
 /// loaded, which uses the colors defined here.
 pub fn set(color: Color) {
     CURRENT.set(color);
+    reload();
+}
+
+/// The icons on the header are dark in dark mode.
+pub fn set_dark(dark: bool) {
+    DARK.set(dark);
+    reload();
+}
+
+fn reload() {
     PROVIDER.with_borrow_mut(|provider| {
         let provider = provider.get_or_insert_with(|| {
             let provider = gtk::CssProvider::new();
@@ -91,23 +102,30 @@ pub fn set(color: Color) {
             }
             provider
         });
-        provider.load_from_string(&css(color));
+        provider.load_from_string(&css(CURRENT.get(), DARK.get()));
     });
 }
 
 /// Instead of GTK's blue.
-fn css(color: Color) -> String {
+fn css(color: Color, dark: bool) -> String {
     format!(
         "@define-color gitkrab_accent {};\n\
          @define-color gitkrab_accent_text {};\n\
+         @define-color gitkrab_icon {};\n\
          @define-color accent_bg_color @gitkrab_accent;\n\
          @define-color accent_fg_color @gitkrab_accent_text;\n\
          @define-color accent_color {};\n\
          @define-color theme_selected_bg_color @gitkrab_accent;\n",
         color.hex(),
         color.text().hex(),
+        icon(color, dark),
         color.darker().hex(),
     )
+}
+
+/// The icons on the header: dark in dark mode, otherwise like the text.
+fn icon(color: Color, dark: bool) -> String {
+    if dark { "alpha(black, 0.8)".to_string() } else { color.text().hex() }
 }
 
 #[cfg(test)]
@@ -129,6 +147,13 @@ mod tests {
     #[test]
     fn darker_like_the_old_accent() {
         assert_eq!(DEFAULT.darker().hex(), "#d94300");
+    }
+
+    #[test]
+    fn dark_icons_in_dark_mode() {
+        assert_eq!(icon(DEFAULT, false), "#ffffff");
+        assert_eq!(icon(DEFAULT, true), "alpha(black, 0.8)");
+        assert!(css(DEFAULT, true).contains("@define-color gitkrab_icon alpha(black, 0.8);"));
     }
 
     #[test]

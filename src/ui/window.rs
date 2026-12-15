@@ -25,13 +25,14 @@ const CSS: &str = "
         color: @gitkrab_accent_text;
         box-shadow: none;
     }
+    headerbar .title { color: @gitkrab_accent_text; }
     /* Our own buttons, and the window's. Not those in the color menu, which
        opens below the header but belongs to it. A menu button holds its
        button one level deeper. */
     headerbar box.start > button, headerbar box.start > menubutton > button,
     headerbar box.end > button, headerbar windowcontrols button,
-    headerbar .title, .toolbar > button, .toolbar > menubutton > button {
-        color: @gitkrab_accent_text;
+    .toolbar > button, .toolbar > menubutton > button {
+        color: @gitkrab_icon;
     }
     /* Only our own buttons: those to minimize, maximize and close the window
        are deeper down, in windowcontrols, and the theme draws them itself. */
@@ -153,9 +154,11 @@ pub fn show_repo(app: &gtk::Application, repo: Repo) {
         .tooltip_text("Dark mode")
         .active(theme::is_dark())
         .build();
+    accent::set_dark(theme::is_dark());
     let for_colors = details.clone();
     dark_mode.connect_toggled(move |button| {
         theme::set_dark(button.is_active());
+        accent::set_dark(button.is_active());
         for_colors.set_dark(button.is_active());
         if let Err(error) = settings::save_dark_mode(button.is_active()) {
             eprintln!("gitkrab: cannot save the settings: {error:#}");
