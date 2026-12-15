@@ -25,20 +25,28 @@ const CSS: &str = "
         color: @gitkrab_accent_text;
         box-shadow: none;
     }
-    headerbar button, headerbar .title, .toolbar button {
+    /* Our own buttons, and the window's. Not those in the color menu, which
+       opens below the header but belongs to it. A menu button holds its
+       button one level deeper. */
+    headerbar box.start > button, headerbar box.start > menubutton > button,
+    headerbar box.end > button, headerbar windowcontrols button,
+    headerbar .title, .toolbar > button, .toolbar > menubutton > button {
         color: @gitkrab_accent_text;
     }
     /* Only our own buttons: those to minimize, maximize and close the window
        are deeper down, in windowcontrols, and the theme draws them itself. */
-    headerbar box.start > button, headerbar box.end > button, .toolbar button {
+    headerbar box.start > button, headerbar box.start > menubutton > button,
+    headerbar box.end > button, .toolbar > button, .toolbar > menubutton > button {
         background: alpha(black, 0.12);
     }
-    headerbar box.start > button:hover, headerbar box.end > button:hover,
-    .toolbar button:hover {
+    headerbar box.start > button:hover, headerbar box.start > menubutton > button:hover,
+    headerbar box.end > button:hover, .toolbar > button:hover,
+    .toolbar > menubutton > button:hover {
         background: alpha(black, 0.2);
     }
-    headerbar box.start > button:checked, headerbar box.end > button:checked,
-    .toolbar button:checked {
+    headerbar box.start > button:checked, headerbar box.start > menubutton > button:checked,
+    headerbar box.end > button:checked, .toolbar > button:checked,
+    .toolbar > menubutton > button:checked {
         background: alpha(black, 0.32);
     }
     /* The theme draws those as circles, on their icon. In the same shades,
