@@ -98,23 +98,38 @@ pub struct Repo {
 impl Repo {
     /// Finds the repository that contains `path`.
     pub fn discover(path: &Path) -> Result<Repo> {
-        let rev_parse = |args: &[&str]| -> Result<String> {
-            let mut all = vec!["rev-parse", "--path-format=absolute"];
-            all.extend(args);
-            let out = run_git(path, &all)?;
-            Ok(out.trim_end_matches('\n').to_string())
+        // One git command, since each costs time at the start, on Windows a
+        // lot of it. Outside a working tree, such as in a bare repository or
+        // inside `.git`, the last question fails after the others were
+        // answered: that is why it comes last.
+        let args = [
+            "rev-parse",
+            "--path-format=absolute",
+            "--git-dir",
+            "--git-common-dir",
+            // Asking from inside `.git` gives "false" too, which is why the
+            // question is about the working tree and not about bareness.
+            "--is-inside-work-tree",
+            "--show-toplevel",
+        ];
+        let output = timed(&args, || command(path, &args).output()).context("cannot run git")?;
+        let out = String::from_utf8_lossy(&output.stdout);
+        let mut lines = out.lines();
+        let (Some(git_dir), Some(common_dir), Some(in_work_tree)) =
+            (lines.next(), lines.next(), lines.next())
+        else {
+            bail!("git rev-parse: {}", String::from_utf8_lossy(&output.stderr).trim());
         };
-        let git_dir = PathBuf::from(rev_parse(&["--git-dir"])?);
-        let common_dir = PathBuf::from(rev_parse(&["--git-common-dir"])?);
-        // Asking from inside `.git` gives "false" too, which is why the
-        // question is about the working tree and not about bareness.
-        let in_work_tree = rev_parse(&["--is-inside-work-tree"])? == "true";
-        let root = if in_work_tree {
-            PathBuf::from(rev_parse(&["--show-toplevel"])?)
-        } else {
-            git_dir.clone()
+        let in_work_tree = in_work_tree == "true";
+        let git_dir = PathBuf::from(git_dir);
+        let root = match lines.next() {
+            Some(top) if in_work_tree && output.status.success() => PathBuf::from(top),
+            _ if in_work_tree => {
+                bail!("git rev-parse: {}", String::from_utf8_lossy(&output.stderr).trim())
+            }
+            _ => git_dir.clone(),
         };
-        Ok(Repo { root, git_dir, common_dir, bare: !in_work_tree })
+        Ok(Repo { root, git_dir, common_dir: PathBuf::from(common_dir), bare: !in_work_tree })
     }
 
     /// The directory name to show in the window title.
@@ -126,11 +141,16 @@ impl Repo {
     }
 
     pub fn refs(&self) -> Result<Refs> {
+        self.refs_with_head(self.head()?)
+    }
+
+    /// Like `refs`, with HEAD already known, such as from `local_state`.
+    pub fn refs_with_head(&self, head: Head) -> Result<Refs> {
         // `%(*objectname)` is what an annotated tag points at; it is empty
         // for everything else.
         let out =
             self.git(&["for-each-ref", "--format=%(objectname)%1f%(*objectname)%1f%(refname)"])?;
-        let mut refs = Refs { head: self.head()?, ..Refs::default() };
+        let mut refs = Refs { head, ..Refs::default() };
         for line in out.lines() {
             if let Some((commit, r)) = parse_ref(line) {
                 refs.by_commit.entry(commit).or_default().push(r);
@@ -145,7 +165,8 @@ impl Repo {
     fn head(&self) -> Result<Head> {
         // Both commands exit with 1 and no output when there is no answer.
         let optional = |args: &[&str]| -> Result<Option<String>> {
-            let output = command(&self.root, args).output().context("cannot run git")?;
+            let output =
+                timed(args, || command(&self.root, args).output()).context("cannot run git")?;
             let text = String::from_utf8_lossy(&output.stdout).trim().to_string();
             Ok(if output.status.success() && !text.is_empty() { Some(text) } else { None })
         };
@@ -170,13 +191,18 @@ impl Repo {
         Ok(out.split('\0').filter_map(parse_commit).collect())
     }
 
-    pub fn local_changes(&self) -> Result<LocalChanges> {
+    /// HEAD and the uncommitted changes. Both come from `git status`, which
+    /// saves starting two more git commands for HEAD.
+    pub fn local_state(&self) -> Result<(Head, LocalChanges)> {
         if self.bare {
-            return Ok(LocalChanges::default());
+            return Ok((self.head()?, LocalChanges::default()));
         }
         let out = self.git(&[
             "status",
             "--porcelain=v2",
+            "--branch",
+            // Counting the commits ahead of the upstream branch can be slow.
+            "--no-ahead-behind",
             "-z",
             "--untracked-files=no",
             "--ignore-submodules=dirty",
@@ -299,10 +325,22 @@ fn parse_ref(line: &str) -> Option<(String, Ref)> {
 
 /// Entries look like `1 .M ...`: the first letter is the index, the second
 /// the working tree, and a dot means "unchanged".
-fn parse_status(out: &str) -> LocalChanges {
+fn parse_status(out: &str) -> (Head, LocalChanges) {
+    let mut head = Head::default();
     let mut changes = LocalChanges::default();
     let mut entries = out.split('\0');
     while let Some(entry) = entries.next() {
+        // Without commits it says "(initial)", and "(detached)" for a
+        // detached HEAD: no branch name can contain parentheses and spaces
+        // like that, nor be a commit ID.
+        if let Some(commit) = entry.strip_prefix("# branch.oid ") {
+            head.commit = (commit != "(initial)").then(|| commit.to_string());
+            continue;
+        }
+        if let Some(branch) = entry.strip_prefix("# branch.head ") {
+            head.branch = (branch != "(detached)").then(|| branch.to_string());
+            continue;
+        }
         let mut chars = entry.chars();
         match chars.next() {
             Some('1' | '2') => {
@@ -318,7 +356,7 @@ fn parse_status(out: &str) -> LocalChanges {
             _ => {}
         }
     }
-    changes
+    (head, changes)
 }
 
 fn command<S: AsRef<OsStr>>(dir: &Path, args: &[S]) -> Command {
@@ -352,6 +390,22 @@ fn run_git(dir: &Path, args: &[&str]) -> Result<String> {
 /// Runs git and returns its output. Once there are more than `limit` bytes,
 /// git is stopped and `limit + 1` bytes are returned.
 fn run_git_bytes(dir: &Path, args: &[&str], limit: usize) -> Result<Vec<u8>> {
+    timed(args, || run_git_bytes_untimed(dir, args, limit))
+}
+
+/// Runs `run`, which runs git, and with `GITKRAB_TIMING` says how long it took.
+fn timed<T>(args: &[&str], run: impl FnOnce() -> T) -> T {
+    if !crate::timing::enabled() {
+        return run();
+    }
+    let started = std::time::Instant::now();
+    let result = run();
+    let took = started.elapsed().as_secs_f64() * 1000.0;
+    crate::timing::mark(|| format!("git {} took {took:.1} ms", args.join(" ")));
+    result
+}
+
+fn run_git_bytes_untimed(dir: &Path, args: &[&str], limit: usize) -> Result<Vec<u8>> {
     let mut child = command(dir, args)
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
@@ -420,7 +474,7 @@ mod tests {
     #[test]
     fn status_tells_staged_from_unstaged() {
         let status = |text| {
-            let c = parse_status(text);
+            let (_, c) = parse_status(text);
             (c.staged, c.unstaged)
         };
         assert_eq!(status(""), (false, false));
@@ -428,5 +482,18 @@ mod tests {
         assert_eq!(status("1 M. N... 1 1 1 a b file\0"), (true, false));
         // The old name of a renamed file must not be read as an entry.
         assert_eq!(status("2 R. N... 1 1 1 a b R100 new\x001 .M old\0"), (true, false));
+    }
+
+    #[test]
+    fn status_tells_where_head_is() {
+        let head = |text| parse_status(text).0;
+        let on_main = head("# branch.oid abc123\0# branch.head main\0# branch.ab +0 -0\0");
+        assert_eq!(on_main.commit.as_deref(), Some("abc123"));
+        assert_eq!(on_main.branch.as_deref(), Some("main"));
+        let detached =
+            head("# branch.oid abc123\0# branch.head (detached)\x001 .M N... 1 1 1 a b f\0");
+        assert_eq!(detached, Head { commit: Some("abc123".into()), branch: None });
+        let empty = head("# branch.oid (initial)\0# branch.head main\0");
+        assert_eq!(empty, Head { commit: None, branch: Some("main".into()) });
     }
 }

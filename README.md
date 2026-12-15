@@ -25,7 +25,8 @@ repository.
 | Ctrl+Q | Close |
 
 Selecting a commit copies its ID; the buttons at the top left switch that and
-dark mode. Both and the text size are remembered. More in the
+dark mode, and give each repository its own color instead of the orange. All of
+them and the text size are remembered. More in the
 [usage guide](docs/usage.md).
 
 ## Documentation
@@ -33,8 +34,8 @@ dark mode. Both and the text size are remembered. More in the
 **Website: https://tristanbandat.github.io/gitkrab/**
 
 - [Installation](docs/install.md) on Linux and Windows
-- [Usage](docs/usage.md): keys, copying commit IDs, light and dark, text size,
-  limits
+- [Usage](docs/usage.md): keys, copying commit IDs, light and dark, colors,
+  text size, limits
 - [How it works](docs/how-it-works.md), and the Rust in it
 
 ## Development
@@ -48,6 +49,16 @@ with [Zensical](https://zensical.org) and updates itself on every push. To
 preview it:
 
     uvx zensical serve
+
+The screenshots show a demo repository that `tools/webshop.sh` creates. To
+take new ones, open it with the times in UTC and the text one step smaller:
+
+    tools/webshop.sh /tmp/webshop
+    TZ=UTC cargo run -- /tmp/webshop
+
+Press Ctrl+Minus once (90%), select "Respect the number of items in the
+total", and capture the window at its default size, 1200×850, once in light and
+once in dark mode, as `docs/screenshot.png` and `docs/screenshot-dark.png`.
 
 ## License
 

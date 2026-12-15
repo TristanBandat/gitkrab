@@ -13,5 +13,6 @@
     <!-- Our own, so that it doesn't depend on the icon theme being found;
          GTK has the other buttons' icons built in. -->
     <file alias="scalable/actions/gitkrab-dark-mode-symbolic.svg">icons/scalable/actions/gitkrab-dark-mode-symbolic.svg</file>
+    <file alias="scalable/actions/gitkrab-color-symbolic.svg">icons/scalable/actions/gitkrab-color-symbolic.svg</file>
   </gresource>
 </gresources>

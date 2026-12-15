@@ -96,8 +96,13 @@ impl State {
     }
 
     fn run(mut self, messages: Receiver<Message>, updates: async_channel::Sender<Update>) {
+        // At the start, show the history first and only then set up the
+        // watches, which takes another git command and, in a big repository,
+        // a while. The refresh right after that sees anything that changed
+        // in between.
+        let mut starting = true;
         loop {
-            let problem = self.refresh().err().map(|error| format!("{error:#}"));
+            let problem = self.refresh(!starting).err().map(|error| format!("{error:#}"));
             let failed = problem.is_some();
             let update = Update {
                 snapshot: self.snapshot.clone(),
@@ -105,6 +110,9 @@ impl State {
             };
             if updates.send_blocking(update).is_err() {
                 return; // the window is gone
+            }
+            if std::mem::take(&mut starting) {
+                continue;
             }
             let poll = failed || self.watch_problem.is_some();
             if !self.wait_for_change(&messages, poll) {
@@ -170,10 +178,11 @@ impl State {
         }
     }
 
-    fn refresh(&mut self) -> Result<()> {
+    fn refresh(&mut self, watch: bool) -> Result<()> {
         // Set up the watches before reading: a change in between is then seen
         // twice, which is harmless, instead of not at all.
-        if self.rescan
+        if watch
+            && self.rescan
             && let Some(watcher) = &mut self.watcher
         {
             let result = watcher.set_tracked(self.repo.tracked()?);
@@ -181,8 +190,8 @@ impl State {
             self.rescan = false;
         }
 
-        let key = (self.repo.refs()?, self.repo.shallow_boundary());
-        let changes = self.repo.local_changes()?;
+        let (head, changes) = self.repo.local_state()?;
+        let key = (self.repo.refs_with_head(head)?, self.repo.shallow_boundary());
         let history_changed = self.key.as_ref() != Some(&key);
         if history_changed {
             self.commits = self.repo.commits()?.into_iter().map(Arc::new).collect();
