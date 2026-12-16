@@ -102,9 +102,35 @@ fn reload() {
             }
             provider
         });
-        provider.load_from_string(&css(CURRENT.get(), DARK.get()));
+        let dark = DARK.get();
+        let mut css = css(CURRENT.get(), dark);
+        if dark {
+            css.push_str(DARK_SEARCH);
+        }
+        provider.load_from_string(&css);
     });
 }
+
+/// In dark mode the search field on the header takes the header's color,
+/// with dark text and icon, instead of the theme's dark grey.
+const DARK_SEARCH: &str = "
+    headerbar entry.search, .toolbar entry.search {
+        background: @gitkrab_accent;
+        color: @gitkrab_header_fg;
+        box-shadow: inset 0 0 0 1px alpha(black, 0.35);
+        outline: none;
+    }
+    headerbar entry.search:focus-within, .toolbar entry.search:focus-within {
+        box-shadow: inset 0 0 0 2px alpha(black, 0.6);
+    }
+    headerbar entry.search > image, .toolbar entry.search > image {
+        color: @gitkrab_header_fg;
+        opacity: 1;
+    }
+    headerbar entry.search > text > placeholder, .toolbar entry.search > text > placeholder {
+        color: alpha(black, 0.55);
+    }
+";
 
 /// Instead of GTK's blue.
 fn css(color: Color, dark: bool) -> String {
@@ -129,9 +155,28 @@ fn header_fg(color: Color, dark: bool) -> String {
     if dark { "alpha(black, 0.8)".to_string() } else { color.text().hex() }
 }
 
+/// The same as `header_fg`, for the title bar Windows draws: it takes no
+/// transparency, so 80% black is mixed into the color here.
+#[cfg_attr(not(windows), allow(dead_code))]
+pub fn title_fg(color: Color, dark: bool) -> Color {
+    if dark {
+        let dim = |value: u8| (f32::from(value) * 0.2).round() as u8;
+        Color(dim(color.0), dim(color.1), dim(color.2))
+    } else {
+        color.text()
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn dark_title_bar_text_in_dark_mode() {
+        let teal = Color(0x00, 0x88, 0x88);
+        assert_eq!(title_fg(teal, true), Color(0x00, 0x1b, 0x1b));
+        assert_eq!(title_fg(teal, false), Color(0xff, 0xff, 0xff));
+    }
 
     #[test]
     fn white_or_black_text() {

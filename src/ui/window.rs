@@ -5,7 +5,7 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use gtk::prelude::*;
-use gtk::{gdk, glib};
+use gtk::{gdk, gio, glib};
 
 use crate::git::{DiffTarget, Repo};
 use crate::snapshot::{Row, RowKind, Snapshot};
@@ -225,7 +225,7 @@ pub fn show_repo(app: &gtk::Application, repo: Repo) {
     content.append(&overlay);
     content.append(&status);
 
-    theme::follow_in_title_bar(window.upcast_ref());
+    theme::follow_in_title_bars();
 
     let this = Rc::new(Window { window, list, details, search, status, worker, text_size });
     this.connect_search(&previous, &next);
@@ -426,14 +426,10 @@ fn color_button(root: PathBuf) -> gtk::MenuButton {
 
     let root = Rc::new(root);
     let choose = {
-        let (root, button) = (root.clone(), button.downgrade());
+        let root = root.clone();
         move |color: Color| {
             accent::set(color);
-            if let Some(button) = button.upgrade()
-                && let Some(window) = button.root().and_downcast::<gtk::Window>()
-            {
-                theme::refresh_title_bar(&window);
-            }
+            theme::refresh_title_bars();
             if let Err(error) = settings::save_color(&root, &color.hex()) {
                 eprintln!("gitkrab: cannot save the settings: {error:#}");
             }
@@ -479,17 +475,88 @@ fn color_button(root: PathBuf) -> gtk::MenuButton {
         if let Some(popover) = for_dialog.upgrade() {
             popover.popdown();
         }
+        // The main window stays usable while it is open; a second click
+        // brings it to the front instead of opening another one.
+        if let Some(open) = color_dialogs().next() {
+            open.present();
+            return;
+        }
+        // GLib would end the whole program if GTK's dialog can't find its
+        // settings (#62).
+        if !has_schema(COLOR_CHOOSER_SCHEMA) {
+            let alert = gtk::AlertDialog::builder()
+                .message("Cannot open the color dialog")
+                .detail(format!(
+                    "GTK's settings schema {COLOR_CHOOSER_SCHEMA} is not installed. \
+                     The ten colors in the menu still work."
+                ))
+                .build();
+            alert.show(parent.as_ref());
+            return;
+        }
         let choose = choose.clone();
         glib::spawn_future_local(async move {
-            let dialog = gtk::ColorDialog::builder().title("Color").with_alpha(false).build();
+            // A modal dialog would be attached to the main window by GNOME,
+            // so moving it would move both. This way it is a window of its
+            // own, opened over the middle of the main window.
+            let dialog =
+                gtk::ColorDialog::builder().title("Color").with_alpha(false).modal(false).build();
             let initial = accent::current().to_rgba();
             // An error here only means that the dialog was cancelled.
             if let Ok(rgba) = dialog.choose_rgba_future(parent.as_ref(), Some(&initial)).await {
                 choose(Color::from_rgba(&rgba));
             }
         });
+        // GTK opens the dialog when the code above first runs, which is
+        // before this.
+        glib::idle_add_local_once(fit_color_dialogs);
     });
     button
+}
+
+/// GTK's color dialog puts its content in a scrolled area of at most 262
+/// pixels, so its editor needs scrolling, and centers it in its window.
+/// When the window is larger than the content, Windows then draws the
+/// content at the left but takes clicks for it in the middle (#62). Without
+/// scrolling, the window is always as large as what it shows, and grows when
+/// the editor opens; filling the window keeps clicks where things are drawn.
+fn fit_color_dialogs() {
+    for dialog in color_dialogs() {
+        // It isn't modal, so it would outlive a closed main window.
+        dialog.set_destroy_with_parent(true);
+        // Always as large as what it shows: nothing to gain from resizing.
+        dialog.set_resizable(false);
+        dialog.set_halign(gtk::Align::Fill);
+        dialog.set_valign(gtk::Align::Fill);
+        let mut widgets = vec![dialog.clone().upcast::<gtk::Widget>()];
+        while let Some(widget) = widgets.pop() {
+            if let Some(scrolled) = widget.downcast_ref::<gtk::ScrolledWindow>() {
+                scrolled.set_policy(gtk::PolicyType::Never, gtk::PolicyType::Never);
+            }
+            let mut child = widget.first_child();
+            while let Some(next) = child {
+                child = next.next_sibling();
+                widgets.push(next);
+            }
+        }
+    }
+}
+
+/// The open color dialogs, which GtkColorDialog makes.
+fn color_dialogs() -> impl Iterator<Item = gtk::Window> {
+    #[allow(deprecated)] // the dialog GtkColorDialog opens is this one
+    let is_color_dialog = |window: &gtk::Window| window.is::<gtk::ColorChooserDialog>();
+    gtk::Window::list_toplevels()
+        .into_iter()
+        .filter_map(|window| window.downcast::<gtk::Window>().ok())
+        .filter(move |window| is_color_dialog(window) && window.is_visible())
+}
+
+/// What GTK's color dialog reads its custom colors from.
+const COLOR_CHOOSER_SCHEMA: &str = "org.gtk.gtk4.Settings.ColorChooser";
+
+fn has_schema(id: &str) -> bool {
+    gio::SettingsSchemaSource::default().is_some_and(|source| source.lookup(id, true).is_some())
 }
 
 fn copy_commit_id(widget: &impl IsA<gtk::Widget>, target: &DiffTarget) {
@@ -538,7 +605,7 @@ pub fn show_chooser(app: &gtk::Application, problem: &str) {
         .default_width(450)
         .child(&content)
         .build();
-    theme::follow_in_title_bar(window.upcast_ref());
+    theme::follow_in_title_bars();
 
     let (app, parent) = (app.clone(), window.clone());
     button.connect_clicked(move |_| {

@@ -2,6 +2,8 @@
 
 use std::path::PathBuf;
 
+#[cfg(windows)]
+use gtk::gio;
 use gtk::glib;
 use gtk::prelude::*;
 
@@ -85,9 +87,42 @@ fn color_scheme(settings: &gtk::Settings) -> Option<i32> {
 
 /// Windows draws the title bar itself. This gives it the color of the header
 /// on other systems, and makes it dark when the window is dark, now and
-/// whenever GTK switches between light and dark.
+/// whenever GTK switches between light and dark. For every window, also those
+/// GTK opens by itself, such as the color dialog.
 #[cfg(windows)]
-pub fn follow_in_title_bar(window: &gtk::Window) {
+pub fn follow_in_title_bars() {
+    thread_local! {
+        static FOLLOWING: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    }
+    if FOLLOWING.replace(true) {
+        return;
+    }
+    let windows = gtk::Window::toplevels();
+    let follow_from = |windows: &gio::ListModel, start: u32, count: u32| {
+        for index in start..start + count {
+            if let Some(window) = windows.item(index).and_downcast::<gtk::Window>() {
+                follow_in_title_bar(&window);
+            }
+        }
+    };
+    follow_from(&windows, 0, windows.n_items());
+    windows.connect_items_changed(move |windows, position, _removed, added| {
+        follow_from(windows, position, added);
+    });
+}
+
+/// After the color was changed: GTK redraws the rest of the windows itself.
+#[cfg(windows)]
+pub fn refresh_title_bars() {
+    for window in gtk::Window::list_toplevels() {
+        if let Ok(window) = window.downcast::<gtk::Window>() {
+            set_title_bar(&window, is_dark(), accent::current());
+        }
+    }
+}
+
+#[cfg(windows)]
+fn follow_in_title_bar(window: &gtk::Window) {
     use std::cell::Cell;
     use std::rc::Rc;
 
@@ -96,10 +131,15 @@ pub fn follow_in_title_bar(window: &gtk::Window) {
     let applied: Rc<Applied> = Rc::new(Cell::new(None));
     let for_realize = applied.clone();
     window.connect_realize(move |window| {
+        fill_frame(window);
         // A new window starts light.
         for_realize.set(None);
         update_title_bar(window, &for_realize);
     });
+    if window.is_realized() {
+        fill_frame(window);
+        update_title_bar(window, &applied);
+    }
     let Some(settings) = gtk::Settings::default() else { return };
     let window = window.downgrade();
     let update = move |_: &gtk::Settings, _: &glib::ParamSpec| {
@@ -119,6 +159,15 @@ pub fn follow_in_title_bar(window: &gtk::Window) {
 #[cfg(windows)]
 type Applied = std::cell::Cell<Option<(bool, accent::Color)>>;
 
+/// GTK's color dialog centers itself in its window, so it keeps its size
+/// when Windows' own frame is made larger, and the rest of the window stays
+/// unpainted and see-through (#62).
+#[cfg(windows)]
+fn fill_frame(window: &gtk::Window) {
+    window.set_halign(gtk::Align::Fill);
+    window.set_valign(gtk::Align::Fill);
+}
+
 #[cfg(windows)]
 fn update_title_bar(window: &gtk::Window, applied: &Applied) {
     let wanted = (is_dark(), accent::current());
@@ -127,18 +176,12 @@ fn update_title_bar(window: &gtk::Window, applied: &Applied) {
     }
 }
 
-/// After the color was changed. GTK redraws the rest of the window by itself.
-#[cfg(windows)]
-pub fn refresh_title_bar(window: &gtk::Window) {
-    set_title_bar(window, is_dark(), accent::current());
-}
-
 /// Other systems leave the title bar to GTK, which follows the theme.
 #[cfg(not(windows))]
-pub fn follow_in_title_bar(_window: &gtk::Window) {}
+pub fn follow_in_title_bars() {}
 
 #[cfg(not(windows))]
-pub fn refresh_title_bar(_window: &gtk::Window) {}
+pub fn refresh_title_bars() {}
 
 /// Windows wants colors as 0x00BBGGRR.
 #[cfg_attr(not(windows), allow(dead_code))]
@@ -161,12 +204,16 @@ fn set_title_bar(window: &gtk::Window, dark: bool, color: accent::Color) -> bool
         return false;
     };
     let window = surface.handle().0;
+    let text = accent::title_fg(color, dark);
+    // The buttons follow the dark mode setting: white in it, otherwise black.
+    // Make them match the title.
+    let light_buttons = text.text() == accent::Color(0, 0, 0);
     // Each attribute is a 32-bit number. Windows 10 ignores the colours and
     // keeps its own.
     for (attribute, value) in [
-        (DWMWA_USE_IMMERSIVE_DARK_MODE, u32::from(dark)),
+        (DWMWA_USE_IMMERSIVE_DARK_MODE, u32::from(light_buttons)),
         (DWMWA_CAPTION_COLOR, colorref(color)),
-        (DWMWA_TEXT_COLOR, colorref(color.text())),
+        (DWMWA_TEXT_COLOR, colorref(text)),
     ] {
         // SAFETY: the handle belongs to a live window, and the value's address
         // and size are passed.
