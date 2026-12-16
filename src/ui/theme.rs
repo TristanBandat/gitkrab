@@ -204,12 +204,16 @@ fn set_title_bar(window: &gtk::Window, dark: bool, color: accent::Color) -> bool
         return false;
     };
     let window = surface.handle().0;
+    let text = accent::title_fg(color, dark);
+    // The buttons follow the dark mode setting: white in it, otherwise black.
+    // Make them match the title.
+    let light_buttons = text.text() == accent::Color(0, 0, 0);
     // Each attribute is a 32-bit number. Windows 10 ignores the colours and
     // keeps its own.
     for (attribute, value) in [
-        (DWMWA_USE_IMMERSIVE_DARK_MODE, u32::from(dark)),
+        (DWMWA_USE_IMMERSIVE_DARK_MODE, u32::from(light_buttons)),
         (DWMWA_CAPTION_COLOR, colorref(color)),
-        (DWMWA_TEXT_COLOR, colorref(color.text())),
+        (DWMWA_TEXT_COLOR, colorref(text)),
     ] {
         // SAFETY: the handle belongs to a live window, and the value's address
         // and size are passed.

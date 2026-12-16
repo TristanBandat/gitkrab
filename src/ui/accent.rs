@@ -155,9 +155,28 @@ fn header_fg(color: Color, dark: bool) -> String {
     if dark { "alpha(black, 0.8)".to_string() } else { color.text().hex() }
 }
 
+/// The same as `header_fg`, for the title bar Windows draws: it takes no
+/// transparency, so 80% black is mixed into the color here.
+#[cfg_attr(not(windows), allow(dead_code))]
+pub fn title_fg(color: Color, dark: bool) -> Color {
+    if dark {
+        let dim = |value: u8| (f32::from(value) * 0.2).round() as u8;
+        Color(dim(color.0), dim(color.1), dim(color.2))
+    } else {
+        color.text()
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn dark_title_bar_text_in_dark_mode() {
+        let teal = Color(0x00, 0x88, 0x88);
+        assert_eq!(title_fg(teal, true), Color(0x00, 0x1b, 0x1b));
+        assert_eq!(title_fg(teal, false), Color(0xff, 0xff, 0xff));
+    }
 
     #[test]
     fn white_or_black_text() {
