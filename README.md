@@ -22,7 +22,7 @@ repository.
 | Up, Down | Previous / next commit |
 | Ctrl+F, F3 / Shift+F3 | Search, next / previous match |
 | Ctrl+Plus, Ctrl+Minus, Ctrl+0 | Larger / smaller / normal text |
-| Ctrl+Q | Close |
+| Ctrl+Q, Ctrl+W | Close |
 
 Selecting a commit copies its ID; the buttons at the top left switch that and
 dark mode, and give each repository its own color instead of the orange. All of
