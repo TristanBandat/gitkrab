@@ -14,7 +14,11 @@ Shows the history of all branches and updates itself.
 
 Usage: gitkrab [PATH]
 
-PATH is any directory in a git repository; the default is the current one.";
+PATH is any directory in a git repository; the default is the current one.
+
+Options:
+  -h, --help     Show this help
+  -V, --version  Show the version";
 
 /// Also the name of the icon and of the .desktop file.
 const APP_ID: &str = "io.github.gitkrab";
@@ -22,11 +26,25 @@ const APP_ID: &str = "io.github.gitkrab";
 fn main() -> glib::ExitCode {
     timing::start();
     let argument = std::env::args_os().nth(1);
-    if argument.as_ref().is_some_and(|a| a == "--help" || a == "-h") {
-        println!("{HELP}");
-        return glib::ExitCode::SUCCESS;
+    match argument.as_ref().and_then(|a| a.to_str()) {
+        Some("-h" | "--help") => {
+            println!("{HELP}");
+            return glib::ExitCode::SUCCESS;
+        }
+        Some("-V" | "--version") => {
+            println!("gitkrab {}", env!("CARGO_PKG_VERSION"));
+            return glib::ExitCode::SUCCESS;
+        }
+        // People are used to typing `gitk --all`, and that is what this shows.
+        Some("--all") => {}
+        // Not a path: a directory with such a name can still be given as
+        // ./--name.
+        Some(option) if option.starts_with('-') => {
+            eprintln!("gitkrab: unknown option {option}\n\n{HELP}");
+            return glib::ExitCode::from(2);
+        }
+        _ => {}
     }
-    // People are used to typing `gitk --all`, and that is what this shows.
     let path = argument.filter(|a| a != "--all").map_or_else(|| PathBuf::from("."), PathBuf::from);
     let repo = Repo::discover(&path);
     timing::mark(|| "repository found".into());

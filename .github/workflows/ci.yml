@@ -64,6 +64,7 @@ jobs:
         run: |
           dnf -y install ./gitkrab-*.x86_64.rpm
           gitkrab --help
+          gitkrab --version
           rpm -qi gitkrab
 
   windows-build:
@@ -110,7 +111,9 @@ jobs:
           # In the same folder as the DLLs, which the tests need too.
           cp windows/chocolatey/app/*.dll tests-windows/
           cd tests-windows
-          ls gitkrab-*.exe live_updates-*.exe
+          ls gitkrab-*.exe live_updates-*.exe arguments-*.exe
+          # The program as it is packaged, not as it was built with the tests.
+          export GITKRAB_EXE="$(cygpath -w "$PWD/../windows/chocolatey/app/gitkrab.exe")"
           for test in *.exe; do
             echo "== $test"
             "./$test"

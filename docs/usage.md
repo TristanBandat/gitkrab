@@ -1,7 +1,7 @@
 # Usage
 
 Run `gitkrab` anywhere in a repository, or `gitkrab PATH`. Each start opens its
-own window.
+own window. `gitkrab --version` shows the version, `gitkrab --help` the options.
 
 ## Keys
 
