@@ -57,16 +57,22 @@ cd gitkrab
 cargo install --path .
 ```
 
-### "Open With" in the file manager
+This installs only the program. For its icon, see the next section.
 
-The packages set this up. Otherwise, copy `io.github.gitkrab.desktop` and the
-icon from the download or the repository (the icon is in `data/icons` there):
+### Icon and "Open With" in the file manager
+
+The packages set this up. `cargo install` and copying the program alone don't, so
+the dock shows a generic icon. To add both, run this in the repository:
 
 ```sh
-cp io.github.gitkrab.desktop ~/.local/share/applications/
-mkdir -p ~/.local/share/icons/hicolor/scalable/apps
-cp io.github.gitkrab.svg ~/.local/share/icons/hicolor/scalable/apps/
+install -Dm644 -t ~/.local/share/applications io.github.gitkrab.desktop
+install -Dm644 -t ~/.local/share/icons/hicolor/scalable/apps data/icons/io.github.gitkrab.svg
+update-desktop-database ~/.local/share/applications
+gtk-update-icon-cache -f -t ~/.local/share/icons/hicolor
 ```
+
+In the folder unpacked from the download, the icon is `io.github.gitkrab.svg`,
+without `data/icons/`.
 
 ## Windows
 
